@@ -6,7 +6,7 @@
 
 Nach der öffentlichen Freigabe den ersten Lauf unter **Actions → Build PackPilot → Run workflow** auf `main` starten. Die Workflows verwenden [GitHubs Standard-Runner](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
 
-Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Actions** manuell gestartet werden. Er verwendet Node.js 24 und die beiden Lockfiles. Die Browser- und Rust-Basistests laufen mit lokalen Testdaten auf Ubuntu. Die Desktop-Builds und nativen Rust-Tests laufen auf den jeweiligen Zielplattformen. Unter Windows prüft zusätzlich ein Test das erzeugte portable ZIP.
+Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Actions** manuell gestartet werden. Er verwendet Node.js 24 und die beiden Lockfiles. Die Browser- und Rust-Basistests auf Ubuntu starten parallel zu den drei Desktop-Builds. Die nativen Tests und die Paketierung teilen sich das Cargo-Release-Profil und das Zielverzeichnis. Unter Windows und Linux prüft jeweils ein Test das fertige portable ZIP.
 
 | Plattform           | GitHub-Runner    | ZIP                          |
 | ------------------- | ---------------- | ---------------------------- |
@@ -14,13 +14,14 @@ Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Acti
 | macOS Apple Silicon | `macos-15`       | `PackPilot-macOS-arm64.zip`  |
 | Linux x64           | `ubuntu-24.04`   | `PackPilot-Linux-x64.zip`     |
 
-Die ZIPs und SHA-256-Prüfsummen stehen im jeweiligen Workflow-Lauf unter **Artifacts**. Die Artefakte enthalten die App. Build und Tests brauchen weder Signierschlüssel noch Zugangsdaten zu einer Paketquelle.
+Die ZIPs und SHA-256-Prüfsummen stehen im jeweiligen Workflow-Lauf unter **Artifacts**. Das macOS-Artefakt enthält zusätzlich das Updatearchiv `PackPilot.app.tar.gz`. Build und Tests brauchen weder Signierschlüssel noch Zugangsdaten zu einer Paketquelle.
 
 Für lokale Tests und Builds Node.js 24, eine aktuelle stabile Rust-Toolchain und Chrome installieren. Für einen Desktop-Build zusätzlich die Voraussetzungen der jeweiligen Plattform einrichten. Unter Windows gehören dazu die MSVC-Toolchain, die Visual Studio C++ Build Tools, ein Windows SDK und Microsoft Edge WebView2. Unter macOS werden die Xcode Command Line Tools benötigt. [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/)
 
 ```sh
 npm ci
 npm test
+node --test tests/release-build.test.mjs
 cargo test --locked --workspace --no-default-features
 ```
 
@@ -33,7 +34,7 @@ Unter Linux x64 erzeugt `npm run linux:portable` ein ZIP mit `PackPilot`, `LICEN
 Der erste Test prüft das echte ZIP im Update-Entpacker. Der zweite startet die gepackte App in einer eigenen D-Bus-Sitzung mit virtuellem Bildschirm und prüft das Startsignal und den Schlüsselbund. Führe ihn in einer isolierten Linux-Testumgebung aus.
 
 ```sh
-cargo test --locked --bin packpilot --features custom-protocol portable::tests::real_linux_package -- --ignored --exact
+cargo test --release --locked --bin packpilot --features custom-protocol portable::tests::real_linux_package -- --ignored --exact
 xvfb-run -a dbus-run-session -- bash scripts/linux-smoke.sh
 ```
 
@@ -62,10 +63,11 @@ Die öffentlichen Schlüssel `app-release.pub` und `tauri-app.pub` sind Bestandt
 
 ## Release erstellen
 
-1. Die Version in `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, `package.json` und `package-lock.json` abgleichen. Sie muss neuer als alle veröffentlichten stabilen Versionen sein. Den Commit auf dem Standardbranch mit einem erfolgreichen Build prüfen.
-2. Den geprüften Commit ohne CI-Skip-Anweisung mit dem passenden Versionstag versehen und den Tag pushen. Das erste Release ist `v0.1.1`. Der frühere Tag `v0.1.0` bleibt ohne Release.
-3. Den Workflow **Release PackPilot** öffnen und den Veröffentlichungsjob der Umgebung `app-release` nach Prüfung freigeben. Er verwendet die drei geprüften App-Builds des Tags und veröffentlicht erst nach erfolgreicher Signaturprüfung und vollständigem Upload.
-4. Die erste Installation erfolgt über das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases/latest). Für automatische App-Updates muss die Release-Seite ohne Anmeldung erreichbar sein.
+1. Die Version in `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, `package.json` und `package-lock.json` abgleichen. Sie muss neuer als alle veröffentlichten stabilen Versionen sein. Auf den erfolgreichen **Build PackPilot** des Pushs auf `main` warten. Alle vier Jobs müssen grün sein.
+2. Optional unter **Actions → Release PackPilot → Run workflow** auf `main` die Paketauswahl und den Download prüfen. Dieser Probelauf überspringt die geschützte Umgebung, Signierung und Veröffentlichung.
+3. Den geprüften Commit ohne CI-Skip-Anweisung mit dem passenden Versionstag versehen und den Tag pushen. **Release PackPilot** vergleicht den Commit des Tags mit dem erfolgreichen Push auf `main` und prüft die drei Pakete. Fehlen Artefakte oder sind sie abgelaufen, den ursprünglichen Push-Build auf GitHub erneut ausführen und danach die Release-Prüfung wiederholen. Ein manuell gestarteter Build ist keine Release-Quelle.
+4. Vor der Freigabe den verknüpften Build, die Commit-ID und die Pakete prüfen. Der Job **Sign and publish** der Umgebung `app-release` lädt dieselben drei Artefakte über ihre IDs, prüft sie erneut und signiert die Downloads ohne erneutes Kompilieren der App.
+5. Die erste Installation erfolgt über das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases/latest). Für automatische App-Updates muss die Release-Seite ohne Anmeldung erreichbar sein.
 
 Der Release-Job signiert pro Plattform ein Manifest mit Version, Größe und SHA-256-Prüfsumme. Beim macOS-Update ist zusätzlich das `PackPilot.app.tar.gz` mit einer versionsgebundenen Tauri-Signatur versehen. Windows und Linux verwenden jeweils das portable ZIP.
 

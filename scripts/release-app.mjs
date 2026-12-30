@@ -20,6 +20,13 @@ import {
 
 const version = appVersion();
 const [input, output] = process.argv.slice(2);
+if (input === "--check-packages" && output && process.argv.length === 4) {
+  for (const [target, filename] of Object.entries(targets)) {
+    readBuild(output, target, filename);
+    console.log("Verified", filename);
+  }
+  process.exit(0);
+}
 const checkReleaseOrder = input === "--check-release-order";
 const checkOnly = input === "--check-tag" || checkReleaseOrder;
 const tag = checkOnly ? output : process.env.GITHUB_REF_NAME;
@@ -27,7 +34,7 @@ if (tag !== "v" + version)
   throw Error("The release tag must equal v" + version);
 if (process.argv.length !== 4) {
   throw Error(
-    "Usage: node scripts/release-app.mjs (--check-tag | --check-release-order) TAG | BUILD_DIR RELEASE_DIR",
+    "Usage: node scripts/release-app.mjs (--check-tag | --check-release-order) TAG | --check-packages BUILD_DIR | BUILD_DIR RELEASE_DIR",
   );
 }
 if (checkReleaseOrder) {
@@ -93,21 +100,8 @@ writeFileSync(publicFile, decode(tauriPublic, "Tauri public key"));
 const published = Math.floor(Date.now() / 1000);
 
 for (const [target, filename] of Object.entries(targets)) {
-  const dir = join(buildDir, "packpilot-" + target);
-  const zip = join(dir, filename);
-  const download = readPackage(zip);
-  const downloadSum = sha256(download);
-  const checksum = readFileSync(zip + ".sha256", "utf8").trim();
-  if (checksum !== downloadSum + "  " + filename) {
-    throw Error("Build checksum mismatch for " + filename);
-  }
-  if (download.readUInt32LE(0) !== 0x04034b50)
-    throw Error("Expected a ZIP: " + filename);
-
-  const mac = target.startsWith("darwin-");
-  const archive = join(dir, macArchive);
-  const bytes = mac ? readPackage(archive) : download;
-  const signature = mac ? signMac(archive) : "";
+  const { download, bytes, archive } = readBuild(buildDir, target, filename);
+  const signature = archive ? signMac(archive) : "";
   const digest = sha256(bytes);
   const payload = JSON.stringify({
     target,
@@ -140,6 +134,22 @@ function decode(text, name) {
   if (!text || bytes.toString("base64") !== text)
     throw Error("Invalid " + name);
   return bytes;
+}
+
+function readBuild(root, target, filename) {
+  const dir = join(root, "packpilot-" + target);
+  const zip = join(dir, filename);
+  const download = readPackage(zip);
+  const checksum = readFileSync(zip + ".sha256", "utf8").trim();
+  if (checksum !== sha256(download) + "  " + filename)
+    throw Error("Build checksum mismatch for " + filename);
+  if (download.readUInt32LE(0) !== 0x04034b50)
+    throw Error("Expected a ZIP: " + filename);
+  const archive = target.startsWith("darwin-") ? join(dir, macArchive) : null;
+  const bytes = archive ? readPackage(archive) : download;
+  if (archive && bytes.readUInt16BE(0) !== 0x1f8b)
+    throw Error("Expected a compressed macOS updater archive");
+  return { download, bytes, archive };
 }
 
 function readPackage(path) {

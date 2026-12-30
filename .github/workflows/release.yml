@@ -3,31 +3,78 @@ name: Release PackPilot
 on:
   push:
     tags: ["v*"]
+  # A manual run on main only verifies the source packages.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: packpilot-release
+  group: packpilot-release-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public' && !github.event.deleted
-    uses: ./.github/workflows/build.yml
-    with:
-      release: true
+  verify:
+    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public' && !github.event.deleted && (github.event_name == 'push' || github.ref == 'refs/heads/main')
+    name: Verify main packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      run_id: ${{ steps.source.outputs.run_id }}
+      artifact_ids: ${{ steps.source.outputs.artifact_ids }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Check release tag
+        if: github.event_name == 'push'
+        run: node scripts/release-app.mjs --check-tag "$GITHUB_REF_NAME"
+      - name: Select successful main build for this commit
+        id: source
+        run: node scripts/release-build.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          artifact-ids: ${{ steps.source.outputs.artifact_ids }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/packpilot-builds
+      - name: Verify packages before approval
+        env:
+          BUILD_ID: ${{ steps.source.outputs.run_id }}
+          ARTIFACT_IDS: ${{ steps.source.outputs.artifact_ids }}
+        run: |
+          node scripts/release-app.mjs --check-packages "$RUNNER_TEMP/packpilot-builds"
+          echo "[Main build $BUILD_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID) · $GITHUB_SHA · $ARTIFACT_IDS" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
-    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public' && !github.event.deleted
+    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !github.event.deleted
     name: Sign and publish
-    needs: build
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: app-release
     permissions:
+      actions: read
       contents: write
     steps:
+      - name: Confirm approved artifact IDs and current tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ needs.verify.outputs.run_id }}
+          ARTIFACT_IDS: ${{ needs.verify.outputs.artifact_ids }}
+        run: |
+          [[ "$BUILD_ID" =~ ^[0-9]+$ && "$ARTIFACT_IDS" =~ ^[0-9]+,[0-9]+,[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)" = "$GITHUB_SHA"
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
@@ -37,7 +84,10 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: packpilot-*
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.verify.outputs.run_id }}
+          artifact-ids: ${{ needs.verify.outputs.artifact_ids }}
+          digest-mismatch: error
           path: ${{ runner.temp }}/packpilot-builds
       - run: npm ci
       - name: Install Minisign-compatible verifier
@@ -56,6 +106,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
             --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
             node scripts/release-app.mjs --check-release-order "$GITHUB_REF_NAME"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)" = "$GITHUB_SHA"
           gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
             --title "PackPilot $GITHUB_REF_NAME" --generate-notes \
             "$GITHUB_REF_NAME" "$RUNNER_TEMP"/packpilot-release/*

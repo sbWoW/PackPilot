@@ -4,11 +4,6 @@ on:
   push:
     branches: ["**"]
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      release:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -31,17 +26,14 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - name: Check release tag
-        if: inputs.release
-        run: node scripts/release-app.mjs --check-tag "$GITHUB_REF_NAME"
       - run: npm ci
       - run: npm test
+      - run: node --test tests/release-build.test.mjs
       - run: cargo test --locked --workspace --no-default-features
 
   build:
     if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public'
     name: ${{ matrix.target }}
-    needs: test
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -51,12 +43,16 @@ jobs:
           - target: windows-x86_64
             runner: windows-2025
             name: PackPilot-Windows-x64.zip
+            cargo_args: --target x86_64-pc-windows-msvc --target-dir target/windows-portable
           - target: darwin-aarch64
             runner: macos-15
             name: PackPilot-macOS-arm64.zip
           - target: linux-x86_64
             runner: ubuntu-24.04
             name: PackPilot-Linux-x64.zip
+    env:
+      # Match the portable Windows binary's CRT and target directory in both tests.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -72,7 +68,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev libgtk-3-dev zip xvfb xauth dbus-x11 gnome-keyring
       - name: Test native build
-        run: cargo test --locked --workspace --features custom-protocol
+        run: cargo test --release --locked --workspace --features custom-protocol ${{ matrix.cargo_args }}
       - name: Build Linux portable ZIP
         if: runner.os == 'Linux'
         run: npm run linux:portable
@@ -82,14 +78,14 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           WEBKIT_DISABLE_DMABUF_RENDERER: "1"
         run: |
-          cargo test --locked --bin packpilot --features custom-protocol portable::tests::real_linux_package -- --ignored --exact
+          cargo test --release --locked --bin packpilot --features custom-protocol portable::tests::real_linux_package -- --ignored --exact
           xvfb-run -a dbus-run-session -- bash scripts/linux-smoke.sh
       - name: Build Windows portable ZIP
         if: runner.os == 'Windows'
         run: npm run windows:portable
       - name: Test Windows portable ZIP
         if: runner.os == 'Windows'
-        run: cargo test --locked --bin packpilot --features custom-protocol portable::tests::real_windows_package -- --ignored --exact
+        run: cargo test --release --locked --bin packpilot --features custom-protocol ${{ matrix.cargo_args }} portable::tests::real_windows_package -- --ignored --exact
       - name: Build macOS application
         if: runner.os == 'macOS'
         run: npm run build -- -- --locked
@@ -97,7 +93,7 @@ jobs:
         if: runner.os == 'macOS'
         run: node scripts/macos-package.mjs
         env:
-          PACKPILOT_UPDATE_ARCHIVE: ${{ inputs.release && '1' || '0' }}
+          PACKPILOT_UPDATE_ARCHIVE: "1"
       - name: Upload app downloads
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
@@ -105,7 +101,7 @@ jobs:
           path: |
             out/${{ matrix.name }}
             out/${{ matrix.name }}.sha256
-            ${{ inputs.release && runner.os == 'macOS' && 'out/PackPilot.app.tar.gz' || '' }}
+            ${{ runner.os == 'macOS' && 'out/PackPilot.app.tar.gz' || '' }}
           compression-level: 0
           if-no-files-found: error
           overwrite: true

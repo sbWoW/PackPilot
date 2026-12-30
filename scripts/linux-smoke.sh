@@ -8,7 +8,7 @@ root=$(mktemp -d)
 export HOME="$root" XDG_RUNTIME_DIR="$root/runtime" XDG_CONFIG_HOME="$root/config"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 printf 'temporary-test-only\n' | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-cargo test --locked --bin packpilot --features custom-protocol tests::linux_secret_service -- --ignored --exact
+cargo test --release --locked --bin packpilot --features custom-protocol tests::linux_secret_service -- --ignored --exact
 unzip -q out/PackPilot-Linux-x64.zip -d "$root"
 cd "$root"
 python3 - <<'PY'
