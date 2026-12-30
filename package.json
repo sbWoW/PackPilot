@@ -2,6 +2,7 @@
   "name": "packpilot",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "tauri": "tauri",
     "build": "tauri build --bundles app",

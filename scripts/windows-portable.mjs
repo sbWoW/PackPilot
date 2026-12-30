@@ -95,6 +95,7 @@ copyFileSync(executable, join(stage, files[0]));
 copyFileSync(loader, join(stage, files[1]));
 const notices = [
   "LICENSE",
+  "THIRD_PARTY.md",
   "ui/icons/LICENSE",
   "ui/OFL-SofiaSansSemiCondensed.txt",
   "ui/CHANGES.txt",
@@ -117,7 +118,7 @@ writeFileSync(
       "Bei fehlender Microsoft Edge WebView2-Laufzeit den offiziellen Microsoft-Download verwenden.",
       "https://developer.microsoft.com/microsoft-edge/webview2/#download",
       "",
-      "PackPilot steht unter der GPL-3.0-only. Den Quellcode stellt der Herausgeber bereit.",
+      "PackPilot steht unter der MIT-Lizenz. Hinweise zu Drittanbietern findest du in LICENSE.txt.",
       "",
     ].join("\r\n"),
 );

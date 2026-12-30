@@ -45,6 +45,14 @@
   },
   "bundle": {
     "active": true,
+    "license": "MIT",
+    "resources": [
+      "LICENSE",
+      "THIRD_PARTY.md",
+      "ui/icons/LICENSE",
+      "ui/OFL-SofiaSansSemiCondensed.txt",
+      "ui/CHANGES.txt"
+    ],
     "targets": [
       "app",
       "nsis"

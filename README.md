@@ -21,7 +21,7 @@ PackPilot legt Transaktionsdaten und Sicherungen unter `.packpilot` im Zielordne
 
 ## Entwicklung
 
-[Builds, Plattformen und signierte Releases](BUILD.md) · [Lizenz](LICENSE)
+[Builds, Plattformen und signierte Releases](BUILD.md)
 
 Das Projekt nutzt Tauri, Rust und eine lokal gebündelte Weboberfläche. Die Tests verwenden fiktive Profile. Für den optionalen Integrationstest muss eine lokale Testinstanz eine signierte Veröffentlichung und eine einmalige Einladung bereitstellen.
 
@@ -30,3 +30,7 @@ npm ci
 npm test
 cargo test --locked --workspace --features custom-protocol
 ```
+
+## Lizenz
+
+Der eigene Code von PackPilot steht unter der [MIT-Lizenz](LICENSE). Für [Schriften, Icons und Bibliotheken](THIRD_PARTY.md) gelten die jeweiligen Lizenzen. Die MIT-Lizenz von PackPilot erstreckt sich nicht auf Pakete, die ein Anbieter über die App bereitstellt.
