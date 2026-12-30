@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod diagnostics;
 mod game;
 #[cfg(target_os = "macos")]
 mod mac_update;
@@ -26,15 +27,54 @@ struct Config {
     server: Option<String>,
     path: Option<PathBuf>,
     newest: std::collections::BTreeMap<String, u64>,
+    dates: Vec<(String, VersionDate)>,
     auto: bool,
     app_auto: bool,
     app_attempt: Option<String>,
+    report_acks: Vec<reports::Ack>,
+}
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
+struct VersionDate {
+    published: u64,
+    committed: Option<u64>,
+}
+const DATE_LIMIT: usize = 32;
+impl Config {
+    fn date(&self, channel: &str, version: &str) -> Option<VersionDate> {
+        let key = digest(format!("{channel}/{version}").as_bytes());
+        self.dates
+            .iter()
+            .find(|(k, _)| k == &key)
+            .map(|(_, date)| *date)
+    }
+    fn remember(
+        &mut self,
+        channel: &str,
+        version: &str,
+        date: VersionDate,
+        installed: Option<&str>,
+    ) {
+        let key = digest(format!("{channel}/{version}").as_bytes());
+        self.dates.retain(|(k, _)| k != &key);
+        self.dates.insert(0, (key, date));
+        // Keep the installed version even when automatic updates are disabled.
+        if self.dates.len() > DATE_LIMIT {
+            if let Some(old) = installed {
+                let keep = digest(format!("{channel}/{old}").as_bytes());
+                if self.dates[DATE_LIMIT].0 == keep {
+                    self.dates.swap(DATE_LIMIT - 1, DATE_LIMIT);
+                }
+            }
+            self.dates.truncate(DATE_LIMIT);
+        }
+    }
 }
 #[derive(Serialize)]
 struct Summary {
     version: String,
     notes: Vec<String>,
-    published: u64,
+    #[serde(flatten)]
+    date: VersionDate,
     bytes: u64,
 }
 #[derive(Serialize)]
@@ -46,6 +86,8 @@ struct View {
     app_checked: Option<u64>,
     path: String,
     installed: Option<String>,
+    installed_date: Option<VersionDate>,
+    can_reload: bool,
     backup: Option<String>,
     pending: bool,
     addons: Vec<addons::Check>,
@@ -57,6 +99,7 @@ struct View {
     latest: Option<Summary>,
     checked: Option<u64>,
     problem: Option<String>,
+    diagnostics: Option<diagnostics::DiagnosticsView>,
 }
 struct App {
     updates: self_update::Updates,
@@ -68,6 +111,9 @@ struct App {
     problem: Option<String>,
     next: Instant,
     waiting_for_game: bool,
+    report_preview: Option<reports::Preview>,
+    report_receipt: Option<reports::Ack>,
+    unsaved_ack: Option<reports::Ack>,
 }
 fn entry(server: &str) -> Result<keyring::Entry> {
     Ok(keyring::Entry::new(
@@ -100,6 +146,9 @@ impl App {
             problem: None,
             next: Instant::now(),
             waiting_for_game: false,
+            report_preview: None,
+            report_receipt: None,
+            unsaved_ack: None,
         })
     }
     fn save(&mut self, config: Config) -> Result<()> {
@@ -159,6 +208,8 @@ impl App {
             app_checked: self.updates.checked,
             path: String::new(),
             installed: None,
+            installed_date: None,
+            can_reload: false,
             backup: None,
             pending: false,
             addons: vec![],
@@ -174,16 +225,21 @@ impl App {
             latest: None,
             checked: self.checked,
             problem: self.problem.clone(),
+            diagnostics: None,
         };
         let Ok(r) = self.release() else { return v };
         let profile = &r.profile;
         let spec = &profile.spec;
         v.profile = Some(profile.clone());
+        v.can_reload = game::can_reload(profile);
         v.modules = spec.modules.clone();
         v.latest = Some(Summary {
             version: r.version.clone(),
             notes: r.notes.clone(),
-            published: r.published,
+            date: VersionDate {
+                published: r.published,
+                committed: r.committed,
+            },
             bytes: r.bytes,
         });
         v.auto = self.config.auto;
@@ -192,13 +248,19 @@ impl App {
             true
         });
         let target = self.target().ok();
+        v.diagnostics = self.diagnostics_view(target.as_deref());
         v.addons = addons::scan(target.as_deref(), profile, &r.addons);
         if let Some(target) = target {
             v.path = target.display().to_string();
             v.pending = sb_addon_core::pending(&target);
             if !v.pending {
                 match sb_addon_core::inspect(spec, &target) {
-                    Ok(i) => v.installed = i,
+                    Ok(i) => {
+                        v.installed = i;
+                        if let (Some(version), Ok(api)) = (&v.installed, self.api()) {
+                            v.installed_date = self.config.date(&digest(api.as_bytes()), version);
+                        }
+                    }
                     Err(e) => v.problem = Some(format!("{e:#}")),
                 }
                 match sb_addon_core::backup_version(spec, &target) {
@@ -229,14 +291,30 @@ impl App {
             .path
             .clone()
             .or_else(|| game::detect(&release.profile));
-        if path != self.config.path || release.published != previous {
-            let mut newest = self.config.newest.clone();
-            newest.insert(channel, release.published);
-            self.save(Config {
-                newest,
-                path,
-                ..self.config.clone()
-            })?;
+        let date = VersionDate {
+            published: release.published,
+            committed: release.committed,
+        };
+        if path != self.config.path
+            || release.published != previous
+            || self.config.date(&channel, &release.version) != Some(date)
+        {
+            let mut config = self.config.clone();
+            let installed = if config.dates.len() >= DATE_LIMIT {
+                path.as_ref()
+                    .and_then(|dir| game::addons(dir, &release.profile).ok())
+                    .and_then(|dir| {
+                        sb_addon_core::inspect(&release.profile.spec, &dir)
+                            .ok()
+                            .flatten()
+                    })
+            } else {
+                None
+            };
+            config.remember(&channel, &release.version, date, installed.as_deref());
+            config.newest.insert(channel, release.published);
+            config.path = path;
+            self.save(config)?;
         }
         self.checked = Some(now());
         self.release = Some(release);
@@ -254,16 +332,16 @@ impl App {
         if sb_addon_core::inspect(&profile.spec, &target)?.as_deref() == Some(&r.version) {
             return Ok(());
         }
-        game::closed(profile)?;
+        game::allow_install(profile)?;
         let api = self.api()?;
         let bytes = download(api, &entry(api)?.get_password()?, r)?;
         let mut file = tempfile::NamedTempFile::new()?;
         file.write_all(&bytes)?;
         file.flush()?;
-        game::closed(profile)?;
+        game::allow_install(profile)?;
         ensure!(target == self.target()?, "Game directory changed");
         sb_addon_core::install_guarded(&profile.spec, &target, file.path(), &r.version, || {
-            game::closed(profile)
+            game::allow_install(profile)
         })
     }
     fn perform(&mut self, action: &str, value: &str) -> Result<()> {
@@ -283,6 +361,8 @@ impl App {
                 self.check()?;
             }
             "disconnect" => {
+                self.report_preview = None;
+                self.report_receipt = None;
                 let credential = entry(self.api()?)?;
                 match credential.delete_credential() {
                     Ok(()) | Err(keyring::Error::NoEntry) => (),
@@ -303,8 +383,10 @@ impl App {
                     .set_title(&profile.game)
                     .pick_folder()
                 {
+                    let path = game::addons(&dir, profile)?;
+                    self.report_preview = None;
                     self.save(Config {
-                        path: Some(game::addons(&dir, profile)?),
+                        path: Some(path),
                         auto: false,
                         ..self.config.clone()
                     })?;
@@ -355,7 +437,8 @@ impl App {
             return Ok(());
         }
         if self.config.auto {
-            self.waiting_for_game = game::running(&self.release()?.profile)?;
+            let profile = &self.release()?.profile;
+            self.waiting_for_game = !game::can_reload(profile) && game::running(profile)?;
             if !self.waiting_for_game {
                 self.install()?
             }
@@ -401,7 +484,19 @@ async fn run(
                 return Err(detail);
             }
             app.updates.problem = None;
-        } else if action != "status" {
+        } else if action.starts_with("diagnostics") {
+            if let Err(e) = app.report_action(&action, value.as_deref().unwrap_or_default()) {
+                let detail = e.to_string();
+                if detail == "Server HTTP 401" {
+                    app.release = None;
+                    app.checked = None;
+                    app.waiting_for_game = false;
+                }
+                return Err(detail);
+            }
+        } else if action == "status" {
+            let _ = app.sweep_reports();
+        } else {
             if let Err(e) = app.perform(&action, value.as_deref().unwrap_or_default()) {
                 let detail = format!("{e:#}");
                 if detail.contains("Server HTTP 401") {
@@ -510,6 +605,22 @@ mod tests {
                 && v.addons.is_empty()
         );
         Ok(())
+    }
+    #[test]
+    fn version_dates_are_scoped_to_the_verified_source() {
+        let mut config = Config::default();
+        let date = VersionDate {
+            published: 120,
+            committed: Some(100),
+        };
+        config.remember("first", "demo", date, None);
+        for i in 0..(2 * DATE_LIMIT) {
+            config.remember("first", &i.to_string(), date, Some("demo"));
+        }
+        assert_eq!(config.dates.len(), DATE_LIMIT);
+        assert!(config.date("first", "demo") == Some(date));
+        assert!(config.date("second", "demo").is_none());
+        assert!(config.date("first", "other").is_none());
     }
     #[test]
     fn activation_requires_complete_link() {

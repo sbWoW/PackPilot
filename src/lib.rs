@@ -1,5 +1,6 @@
 pub mod addons;
 pub mod app_release;
+pub mod reports;
 use anyhow::{bail, ensure, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -23,11 +24,25 @@ const MAX_MANIFEST: u64 = 128 * 1024;
 pub struct Release {
     pub version: String,
     pub published: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub committed: Option<u64>,
     pub bytes: u64,
     pub sha256: String,
     pub notes: Vec<String>,
     pub profile: addons::Profile,
     pub addons: Vec<addons::Addon>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<Diagnostics>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Diagnostics {
+    pub version: String,
+    pub bytes: u64,
+    pub sha256: String,
+    pub spec: sb_addon_core::Spec,
+    pub variable: String,
 }
 #[derive(Serialize, Deserialize)]
 pub struct Envelope {
@@ -43,6 +58,12 @@ pub fn now() -> u64 {
 }
 pub fn digest(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
+}
+fn valid_digest(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
 }
 pub fn key_bytes(text: &str) -> Result<[u8; 32]> {
     STANDARD
@@ -71,16 +92,18 @@ pub fn verify(data: &[u8], public: &str) -> Result<Release> {
     let r: Release = serde_json::from_str(&e.payload)?;
     ensure!(
         (1..=MAX_PACKAGE).contains(&r.bytes)
-            && r.sha256.len() == 64
-            && r.sha256
-                .bytes()
-                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+            && valid_digest(&r.sha256)
             && (1..=128).contains(&r.version.len())
             && !r.version.contains(char::is_control)
-            && r.published > 0,
+            && r.published > 0
+            && r.committed
+                .is_none_or(|t| (1..=8_640_000_000_000).contains(&t)),
         "Invalid release metadata"
     );
     r.profile.validate(&r.addons)?;
+    if let Some(diagnostics) = &r.diagnostics {
+        diagnostics.validate(&r)?;
+    }
     Ok(r)
 }
 impl Release {
@@ -88,13 +111,46 @@ impl Release {
         format!("{}.zip", self.sha256)
     }
     pub fn checked(&self, input: impl Read) -> Result<Vec<u8>> {
-        ensure!(self.bytes <= MAX_PACKAGE, "Package too large");
-        let bytes = limited(input, self.bytes)?;
+        check_package(input, self.bytes, &self.sha256)
+    }
+}
+fn check_package(input: impl Read, expected: u64, hash: &str) -> Result<Vec<u8>> {
+    ensure!(expected <= MAX_PACKAGE, "Package too large");
+    let bytes = limited(input, expected)?;
+    ensure!(
+        bytes.len() as u64 == expected && digest(&bytes) == hash,
+        "Package checksum mismatch"
+    );
+    Ok(bytes)
+}
+impl Diagnostics {
+    fn validate(&self, release: &Release) -> Result<()> {
+        self.spec.validate_diagnostics()?;
+        let module = &self.spec.modules[0];
         ensure!(
-            bytes.len() as u64 == self.bytes && digest(&bytes) == self.sha256,
-            "Package checksum mismatch"
+            (1..=MAX_PACKAGE).contains(&self.bytes)
+                && valid_digest(&self.sha256)
+                && self.sha256 != release.sha256
+                && self.version == release.version
+                && (1..=128).contains(&self.version.len())
+                && self.version.trim() == self.version
+                && !self.version.contains('@')
+                && !self.version.contains(char::is_control)
+                && reports::valid_variable(&self.variable)
+                && release.profile.store_game == "wow"
+                && matches!(release.profile.path.as_slice(), [.., interface, addons]
+                    if interface.eq_ignore_ascii_case("Interface")
+                    && addons.eq_ignore_ascii_case("AddOns"))
+                && !release
+                    .profile
+                    .spec
+                    .modules
+                    .iter()
+                    .chain(release.addons.iter().map(|a| &a.folder))
+                    .any(|name| name.eq_ignore_ascii_case(module)),
+            "Invalid diagnostics package metadata"
         );
-        Ok(bytes)
+        Ok(())
     }
 }
 pub fn endpoint(value: &str) -> Result<String> {
@@ -155,11 +211,17 @@ pub fn latest(server: &str, token: &str, key: &str) -> Result<Release> {
     verify(&limited(success(response)?, MAX_MANIFEST)?, key)
 }
 pub fn download(server: &str, token: &str, r: &Release) -> Result<Vec<u8>> {
+    r.checked(package(server, token, &r.sha256)?)
+}
+pub fn download_diagnostics(server: &str, token: &str, r: &Diagnostics) -> Result<Vec<u8>> {
+    check_package(package(server, token, &r.sha256)?, r.bytes, &r.sha256)
+}
+fn package(server: &str, token: &str, hash: &str) -> Result<Response> {
     let response = http()?
-        .get(format!("{}/v1/packages/{}", endpoint(server)?, r.sha256))
+        .get(format!("{}/v1/packages/{hash}", endpoint(server)?))
         .bearer_auth(token)
         .send()?;
-    r.checked(success(response)?)
+    success(response)
 }
 pub fn atomic_write(path: &Path, data: &[u8]) -> Result<()> {
     let mut tmp = tempfile::NamedTempFile::new_in(path.parent().context("Missing parent")?)?;

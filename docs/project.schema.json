@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PackPilot – Eingabe für den Paketbau",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "addons", "notes"],
+  "properties": {
+    "profile": { "$ref": "#/$defs/profile" },
+    "addons": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/addon" } },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "label": { "type": "string", "minLength": 1, "maxLength": 256, "pattern": "\\S", "not": { "pattern": "[\\u0000-\\u001f\\u007f-\\u009f]" } },
+    "segment": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_!-]([a-zA-Z0-9_! -]*[a-zA-Z0-9_!-])?$" },
+    "text": {
+      "type": "object", "additionalProperties": false, "required": ["de", "en"],
+      "properties": { "de": { "$ref": "#/$defs/label" }, "en": { "$ref": "#/$defs/label" } }
+    },
+    "files": {
+      "type": "array", "maxItems": 4096, "uniqueItems": true,
+      "items": { "type": "string", "maxLength": 240, "pattern": "^[a-zA-Z0-9_. -]+(/[a-zA-Z0-9_. -]+)*$" }
+    },
+    "spec": {
+      "type": "object", "additionalProperties": false,
+      "required": ["modules", "interface", "marker", "libraries", "scripts"],
+      "properties": {
+        "modules": { "type": "array", "minItems": 1, "maxItems": 4096, "uniqueItems": true, "items": { "type": "string", "pattern": "^!?[A-Za-z0-9_. -]+$", "maxLength": 117 } },
+        "interface": { "$ref": "#/$defs/label" },
+        "marker": { "type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9_-]+$" },
+        "libraries": { "$ref": "#/$defs/files" },
+        "scripts": { "$ref": "#/$defs/files" }
+      }
+    },
+    "module": {
+      "type": "object", "additionalProperties": false, "required": ["folder", "description"],
+      "properties": { "folder": { "type": "string", "minLength": 1 }, "description": { "$ref": "#/$defs/text" } }
+    },
+    "details": {
+      "type": "object", "additionalProperties": false, "required": ["folder", "name", "description"],
+      "properties": {
+        "folder": { "$ref": "#/$defs/segment" }, "name": { "$ref": "#/$defs/label" },
+        "description": { "$ref": "#/$defs/text" },
+        "requires": { "type": "array", "items": { "$ref": "#/$defs/segment" } },
+        "alternative_to": { "$ref": "#/$defs/segment" }
+      }
+    },
+    "addon": {
+      "type": "object", "additionalProperties": false, "required": ["folder", "slug", "project", "file", "required"],
+      "properties": {
+        "folder": { "$ref": "#/$defs/segment" }, "slug": { "type": "string", "maxLength": 100, "pattern": "^[a-z0-9-]+$" },
+        "project": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "file": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "required": { "type": "boolean" }
+      }
+    },
+    "profile": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "game", "logo", "store_game", "directory", "path", "processes", "suffixes", "interface_keys", "spec", "modules", "catalog"],
+      "properties": {
+        "name": { "$ref": "#/$defs/label" }, "game": { "$ref": "#/$defs/label" },
+        "logo": { "type": "string", "pattern": "^(data:image/png;base64,[A-Za-z0-9+/]+={0,2})?$" },
+        "store_game": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "directory": { "$ref": "#/$defs/segment" },
+        "path": { "type": "array", "minItems": 2, "maxItems": 6, "items": { "$ref": "#/$defs/segment" } },
+        "processes": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "type": "string", "pattern": "^[A-Za-z0-9_!-][A-Za-z0-9_! -]{1,78}[A-Za-z0-9_!-]\\*?$" } },
+        "suffixes": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "anyOf": [{ "const": "" }, { "$ref": "#/$defs/segment" }] } },
+        "interface_keys": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/segment" } },
+        "spec": { "$ref": "#/$defs/spec" },
+        "modules": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "#/$defs/module" } },
+        "catalog": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/details" } }
+      }
+    }
+  }
+}

@@ -14,7 +14,8 @@ use std::{
 
 pub use archive::pack;
 pub use transaction::{
-    backup_version, install, install_guarded, pending, recover, restore, restore_guarded,
+    backup_version, diagnostics_pending, install, install_diagnostics_guarded, install_guarded,
+    pending, recover, restore, restore_guarded,
 };
 
 const FILE_LIMIT: u64 = 16 * 1024 * 1024;
@@ -44,7 +45,9 @@ impl Spec {
         for module in &self.modules {
             ensure!(!module.contains('/'), "Invalid module: {module}");
             ensure!(
-                !module.eq_ignore_ascii_case(transaction::STATE),
+                ![transaction::STATE, transaction::DIAGNOSTICS_STATE]
+                    .iter()
+                    .any(|state| module.eq_ignore_ascii_case(state)),
                 "Reserved module: {module}"
             );
             check_path(&format!("{module}/{module}.toc"))?;
@@ -84,6 +87,15 @@ impl Spec {
                 );
             }
         }
+        Ok(())
+    }
+
+    pub fn validate_diagnostics(&self) -> Result<()> {
+        self.validate()?;
+        ensure!(
+            matches!(self.modules.as_slice(), [module] if module.strip_prefix('!').is_some_and(|name| !name.is_empty())),
+            "Expected one diagnostics module beginning with !"
+        );
         Ok(())
     }
 }
@@ -137,11 +149,18 @@ fn check_path(path: &str) -> Result<()> {
         path.len() <= PATH_LIMIT && path.split('/').count() <= 16,
         "Path too long"
     );
-    for part in path.split('/') {
+    let first = path.split('/').next().unwrap();
+    for (index, part) in path.split('/').enumerate() {
+        let allowed_prefix = index == 0 || (index == 1 && part.strip_suffix(".toc") == Some(first));
+        let name = if allowed_prefix {
+            part.strip_prefix('!').unwrap_or(part)
+        } else {
+            part
+        };
         ensure!(
-            !part.is_empty()
+            !name.is_empty()
                 && !part.ends_with(['.', ' '])
-                && part
+                && name
                     .bytes()
                     .all(|c| c.is_ascii_alphanumeric() || b"-_. ".contains(&c)),
             "Invalid path: {path}"
@@ -304,7 +323,13 @@ impl Inventory {
 /// Read-only. A missing installation is distinct from a damaged or foreign one.
 pub fn inspect(spec: &Spec, addons: &Path) -> Result<Option<String>> {
     spec.validate()?;
-    transaction::check_pending(addons)?;
+    transaction::check_pending(addons, transaction::STATE)?;
+    Ok(Inventory::read(spec, addons)?.version)
+}
+
+pub fn inspect_diagnostics(spec: &Spec, addons: &Path) -> Result<Option<String>> {
+    spec.validate_diagnostics()?;
+    transaction::check_pending(addons, transaction::DIAGNOSTICS_STATE)?;
     Ok(Inventory::read(spec, addons)?.version)
 }
 

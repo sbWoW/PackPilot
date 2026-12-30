@@ -77,6 +77,44 @@ fn signed_profile_is_required_and_checked() -> Result<()> {
     Ok(())
 }
 #[test]
+fn diagnostics_requires_a_signed_separate_wow_module() -> Result<()> {
+    let mut data = manifest();
+    assert!(read(&data)?.diagnostics.is_none());
+    data["profile"]["store_game"] = json!("wow");
+    data["profile"]["path"] = json!(["Interface", "AddOns"]);
+    data["diagnostics"] = json!({
+        "version": data["version"],
+        "bytes": 4,
+        "sha256": digest(b"demo"),
+        "spec": {"modules":["!DemoErrors"],"marker":"X-Demo","interface":"42","libraries":[],"scripts":[]},
+        "variable": "DemoErrors"
+    });
+    let verified = read(&data)?;
+    assert_eq!(verified.diagnostics.unwrap().spec.modules, ["!DemoErrors"]);
+    let (bytes, key) = signed(&data)?;
+    let tampered = String::from_utf8(bytes)?.replace("DemoErrors", "OtherErrors");
+    assert!(verify(tampered.as_bytes(), &key).is_err());
+    for (field, value) in [
+        ("/profile/path/0", json!("Other")),
+        ("/profile/store_game", json!("demo")),
+        ("/diagnostics/variable", json!("a/b")),
+        ("/diagnostics/version", json!("other")),
+        ("/diagnostics/sha256", data["sha256"].clone()),
+        ("/diagnostics/spec/modules", json!(["Demo"])),
+        ("/diagnostics/spec/modules", json!(["!First", "!Second"])),
+        ("/diagnostics/spec/modules", json!(["!"])),
+    ] {
+        let mut bad = data.clone();
+        *bad.pointer_mut(field).unwrap() = value;
+        assert!(read(&bad).is_err(), "{field}");
+    }
+    data["profile"]["spec"]["modules"] = json!(["!demoerrors"]);
+    data["profile"]["modules"][0]["folder"] = json!("!demoerrors");
+    assert!(read(&data).is_err());
+    Ok(())
+}
+
+#[test]
 fn dependencies_and_alternatives_follow_the_profile() -> Result<()> {
     let mut r = read(&manifest())?;
     let dir = tempfile::tempdir()?;
@@ -99,5 +137,35 @@ fn dependencies_and_alternatives_follow_the_profile() -> Result<()> {
     assert_eq!(items[1].status, Status::Installed);
     r.profile.catalog[1].requires.clear();
     assert!(!check(&r)[0].required);
+    Ok(())
+}
+
+#[test]
+fn documented_project_roundtrip() -> Result<()> {
+    use std::{fs, path::Path};
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/example");
+    let mut project: Value = serde_json::from_slice(&fs::read(root.join("project.json"))?)?;
+    let profile: packpilot::addons::Profile = serde_json::from_value(project["profile"].clone())?;
+    let tmp = tempfile::tempdir()?;
+    let zip = tmp.path().join("package.zip");
+    let version = sb_addon_core::pack(&profile.spec, &root.join("AddOns"), &zip)?;
+    let bytes = fs::read(&zip)?;
+    project["version"] = json!(version);
+    project["published"] = json!(1700000300);
+    project["committed"] = json!(1700000000);
+    project["bytes"] = json!(bytes.len());
+    project["sha256"] = json!(digest(&bytes));
+    let release = read(&project)?;
+    assert_eq!(release.committed, Some(1700000000));
+    release.checked(bytes.as_slice())?;
+    let target = tmp.path().join("AddOns");
+    fs::create_dir(&target)?;
+    sb_addon_core::install(&release.profile.spec, &target, &zip, &release.version)?;
+    assert_eq!(
+        sb_addon_core::inspect(&release.profile.spec, &target)?,
+        Some(version)
+    );
+    project["committed"] = json!(0);
+    assert!(read(&project).is_err());
     Ok(())
 }

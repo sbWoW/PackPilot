@@ -180,8 +180,31 @@ test("activation gates the package workflow and disconnect clears its display", 
     assert.equal(await page.locator("#notesList b").count(), 0);
     await sync({ running: true });
     assert.equal(await primary.isDisabled(), true);
-    await sync({ running: false });
+    assert.match(
+      await page.locator("#availableDate").innerText(),
+      /Veröffentlicht/,
+    );
+    await page.evaluate(() => {
+      window.fixture.latest.committed = 1700000000;
+    });
+    await sync({ can_reload: true, installed: "2.0.0" });
+    assert.equal(await primary.isDisabled(), false);
+    assert.match(
+      await page.locator("#heroStateDetail").innerText(),
+      /\/reload/,
+    );
+    assert.match(
+      await page.locator("#availableDate").innerText(),
+      /Commit.*2023/,
+    );
+    assert.equal(await page.locator("#installedDate").innerText(), "");
     await primary.click();
+    assert.match(
+      await page.locator("#installedDate").innerText(),
+      /Commit.*2023/,
+    );
+    assert.equal(await page.locator("#restoreButton").isDisabled(), true);
+    await sync({ running: false });
     assert.equal(await page.locator("#installedVersion").innerText(), "2.1.0");
     assert.equal(await page.locator("#moduleCount").innerText(), "2 / 2");
     await nav("modules");
@@ -474,6 +497,166 @@ test("app self-update works before activation and stays bilingual and snoozable"
     assert.match(
       await page.locator("#appCheckButton").innerText(),
       /Check for app updates/,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("optional reporting uses a separate install and sends only the selected preview", async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 800, height: 580 } });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      const fixture = {
+        source: "online",
+        profile: { name: "Example Pack", game: "Example Game", modules: [] },
+        path: "Example Game/Interface/AddOns",
+        modules: [],
+        addons: [],
+        running: true,
+        can_reload: true,
+        installed: null,
+        latest: { version: "2.0", published: 1750000000, notes: [] },
+        diagnostics: { status: "missing", version: "2.0", reports: [] },
+      };
+      const record = {
+        id: "demo-1",
+        kind: "error",
+        message: "<b>Example error</b>",
+        stack: "Interface/AddOns/Example/Example.lua:5",
+        addon: "Example",
+        first: 1750000000,
+        last: 1750000010,
+        count: 2,
+        context: {
+          character: "Example Character",
+          realm: "Demo Realm",
+          class: "MAGE",
+          level: 20,
+          locale: "enUS",
+          build: "00000",
+          resolution: "1920x1080",
+          scale: 0.75,
+          version: "2.0",
+          addons: [{ name: "Example", version: "2.0" }],
+        },
+      };
+      window.calls = [];
+      window.fixture = fixture;
+      window.__TAURI__ = {
+        core: {
+          invoke: async (_, { action, value }) => {
+            window.calls.push([action, value]);
+            const info = fixture.diagnostics;
+            if (action === "install") fixture.installed = fixture.latest.version;
+            if (action === "diagnosticsInstall") {
+              info.status = "installed";
+              info.installed = info.version;
+              info.reports = [
+                {
+                  reference: "opaque-example",
+                  message: record.message,
+                  character: record.context.character,
+                  realm: record.context.realm,
+                  count: 2,
+                  last: 1750000000,
+                },
+                {
+                  reference: "other-record",
+                  message: "Other error",
+                  character: "Other Character",
+                  realm: "Demo Realm",
+                  count: 1,
+                  last: 1750000000,
+                },
+              ];
+            }
+            if (action === "diagnosticsPreview") {
+              info.preview = { reference: value, report: record };
+            }
+            if (action === "diagnosticsCancel") info.preview = null;
+            if (action === "diagnosticsSend") {
+              if (value !== info.preview.reference) throw Error("wrong preview");
+              if (window.rejectUpload) throw Error("Server HTTP 500");
+              info.receipt = "a".repeat(64);
+              info.queued = 1;
+              info.reports = info.reports.filter((summary) => summary.reference !== value);
+              info.preview = null;
+            }
+            return fixture;
+          },
+        },
+      };
+    });
+    await page.goto(new URL("../ui/index.html", import.meta.url).href);
+    const panel = page.locator("#diagnosticsPanel");
+    const install = page.locator("#diagnosticsInstall");
+    await panel.waitFor();
+    assert.match(await panel.innerText(), /Fehlerberichte fehlt/);
+    assert.match(await panel.innerText(), /Installation ist optional/);
+    assert.equal(await install.isDisabled(), true);
+    assert.equal(await page.locator("#primary").isEnabled(), true);
+    await page.locator("#primary").click();
+    assert.equal(await page.locator("#installedVersion").innerText(), "2.0");
+    assert.equal(await page.evaluate(() => window.calls.some(([action]) => action === "diagnosticsInstall")), false);
+    await page.evaluate(() => (window.fixture.running = false));
+    await page.locator("#refreshButton").click();
+    await install.click();
+    assert.match(await panel.innerText(), /Fehler-Addon installiert/);
+    const list = page.locator("#reportList");
+    assert.equal(await list.locator("b").count(), 0);
+    const review = list.locator("li").filter({ hasText: "Example error" }).getByRole("button");
+    const modal = page.getByRole("dialog", { name: "Bericht prüfen" });
+    await review.click();
+    await modal.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), "reportCancel");
+    assert.match(await modal.innerText(), /30 Tagen/);
+    assert.match(await modal.innerText(), /Example Character/);
+    assert.match(await modal.innerText(), /MAGE/);
+    assert.match(await modal.locator("#reportStackValue").innerText(), /Example\.lua:5/);
+    await modal.locator("#reportAddonsTitle").click();
+    assert.match(await modal.locator("#reportAddonList").innerText(), /Example · 2\.0/);
+    assert.doesNotMatch(await modal.innerText(), /Other error/);
+    assert.equal(await modal.locator("pre b").count(), 0);
+    assert.equal(await page.evaluate(() => window.calls.some(([action]) => action === "diagnosticsSend")), false);
+    await page.keyboard.press("Escape");
+    await modal.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => window.calls.some(([action]) => action === "diagnosticsCancel"));
+    await review.click();
+    await modal.waitFor();
+    await page.evaluate(() => {
+      window.rejectUpload = true;
+      window.fixture.running = true;
+    });
+    await modal.getByRole("button", { name: "Hochladen" }).click();
+    assert.match(await modal.locator('[role="alert"]').innerText(), /bleibt lokal/);
+    assert.equal(await list.locator("li").count(), 2);
+    await page.evaluate(() => (window.rejectUpload = false));
+    await modal.getByRole("button", { name: "Hochladen" }).click();
+    await modal.waitFor({ state: "hidden" });
+    assert.match(await panel.locator("#reportReceipt").innerText(), /Bericht hochgeladen/);
+    assert.match(await panel.locator("#reportCleanup").innerText(), /Schließe das Spiel/);
+    assert.match(await list.innerText(), /Other error/);
+    assert.doesNotMatch(await list.innerText(), /Example error/);
+    assert.deepEqual(
+      await page.evaluate(() => window.calls.filter(([action]) => action === "diagnosticsSend")),
+      [["diagnosticsSend", "opaque-example"], ["diagnosticsSend", "opaque-example"]],
+    );
+    await page.locator('.sidebar [data-view-target="settings"]').click();
+    await page.locator('[data-language="en"]').click();
+    await page.locator('.sidebar [data-view-target="overview"]').click();
+    assert.match(await panel.innerText(), /Error reporting addon installed/);
+    await list.getByRole("button", { name: "Review report" }).click();
+    assert.match(await page.getByRole("dialog").innerText(), /30 days/);
+    await page.keyboard.press("Escape");
+    assert.equal(
+      await page.locator(".content-wrap").evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
     );
     assert.deepEqual(errors, []);
   } finally {

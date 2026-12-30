@@ -70,7 +70,7 @@
       choose: "Auswählen",
       automaticUpdates: "Automatische Updates",
       automaticHelp:
-        "Bei geöffneter App alle 15 Minuten prüfen und Updates installieren, sobald das Spiel geschlossen ist.",
+        "Alle 15 Minuten prüfen und verfügbare Updates installieren, solange PackPilot geöffnet ist.",
       activation: "Aktivierung",
       navigation: "Hauptnavigation",
       close: "Schließen",
@@ -117,6 +117,8 @@
       moduleInstalled: "Installiert",
       checkedAt: "Geprüft",
       bytes: "MB",
+      reloadGame: "Nach dem Update im Spiel /reload eingeben.",
+      published: "Veröffentlicht",
       gameRunning: "Schließe das Spiel vor der Installation.",
       unknownError: "Unbekannter Fehler",
       signed: "Signatur geprüft",
@@ -135,6 +137,54 @@
       disconnectConfirmTitle: "Gerätezugang trennen?",
       disconnectConfirmCopy:
         "Zum erneuten Verbinden brauchst du eine neue Einladung.",
+      diagnosticsTitle: "Fehlerberichte",
+      diagnosticsMissing: "Das Addon für Fehlerberichte fehlt.",
+      diagnosticsOptional:
+        "Installiere es, um Spielfehler zu erfassen und dem Paketanbieter zu melden. Die Installation ist optional.",
+      diagnosticsFolder:
+        "Wähle den Spielordner aus, um das optionale Fehler-Addon zu installieren.",
+      diagnosticsInstall: "Fehler-Addon installieren",
+      diagnosticsUpdate: "Fehler-Addon aktualisieren",
+      diagnosticsRepair: "Fehler-Addon reparieren",
+      diagnosticsPending: "Die Installation des Fehler-Addons wurde unterbrochen.",
+      diagnosticsUnreadable: "Das Fehler-Addon konnte nicht geprüft werden.",
+      diagnosticsCloseGame: "Schließe das Spiel, um das Fehler-Addon zu installieren.",
+      diagnosticsInstalled: "Fehler-Addon installiert",
+      diagnosticsHelp:
+        "Aktiviere das Addon im Spiel. Beende das Spiel oder lade die Oberfläche mit /reload neu, um neue Berichte zu speichern.",
+      reportEmpty: "Keine lokalen Fehlerberichte gefunden.",
+      reportIncomplete: "Einige lokale Fehlerberichte konnten nicht gelesen werden.",
+      reportPreview: "Bericht prüfen",
+      reportConsent:
+        "Prüfe den Bericht einschließlich Charaktername, Realm und Addon-Liste. Erst mit „Hochladen“ wird dieser eine Bericht an den Paketanbieter gesendet. Er wird dort nach 30 Tagen gelöscht.",
+      reportSend: "Hochladen",
+      reportSending: "Bericht wird hochgeladen …",
+      reportSent: "Bericht hochgeladen",
+      reportCleanupRunning:
+        "Schließe das Spiel, damit bestätigte Berichte aus der lokalen Datei entfernt werden können.",
+      reportCleanupPending: "Die lokale Bereinigung bestätigter Berichte steht noch aus.",
+      reportSendFailed: "Der Upload konnte nicht bestätigt werden. Der Bericht bleibt lokal gespeichert.",
+      reportChanged: "Dieser Bericht hat sich geändert. Öffne die Vorschau erneut.",
+      reportActionFailed: "Die Aktion für Fehlerberichte ist fehlgeschlagen.",
+      reportMessage: "Fehlermeldung",
+      reportStack: "Aufrufliste",
+      reportContext: "Spielumgebung",
+      reportAddons: "Geladene Addons",
+      reportId: "Berichts-ID",
+      reportKind: "Typ",
+      reportAddon: "Addon",
+      reportFirst: "Erstmals aufgetreten",
+      reportLast: "Zuletzt aufgetreten",
+      reportCount: "Häufigkeit",
+      reportCharacter: "Charakter",
+      reportRealm: "Realm",
+      reportClass: "Klasse",
+      reportLevel: "Stufe",
+      reportLocale: "Spielsprache",
+      reportBuild: "Spiel-Build",
+      reportResolution: "Auflösung",
+      reportScale: "UI-Skalierung",
+      reportVersion: "Paketversion",
     },
     en: {
       addons: "Addons",
@@ -204,7 +254,7 @@
       choose: "Choose",
       automaticUpdates: "Automatic updates",
       automaticHelp:
-        "While open, check every 15 minutes and install updates when the game is closed.",
+        "Check every 15 minutes and install available updates while PackPilot is open.",
       activation: "Activation",
       navigation: "Primary navigation",
       close: "Close",
@@ -250,6 +300,8 @@
       moduleInstalled: "Installed",
       checkedAt: "Checked",
       bytes: "MB",
+      reloadGame: "Type /reload in game after updating.",
+      published: "Published",
       gameRunning: "Close the game before installing.",
       unknownError: "Unknown error",
       signed: "Signature verified",
@@ -267,6 +319,52 @@
       restored: "Previous state restored.",
       disconnectConfirmTitle: "Disconnect this device?",
       disconnectConfirmCopy: "You will need another invitation to reconnect.",
+      diagnosticsTitle: "Error reports",
+      diagnosticsMissing: "The error reporting addon is missing.",
+      diagnosticsOptional:
+        "Install it to capture game errors and report them to the package provider. Installation is optional.",
+      diagnosticsFolder: "Choose the game folder to install the optional error reporting addon.",
+      diagnosticsInstall: "Install error reporting addon",
+      diagnosticsUpdate: "Update error reporting addon",
+      diagnosticsRepair: "Repair error reporting addon",
+      diagnosticsPending: "The error reporting addon installation was interrupted.",
+      diagnosticsUnreadable: "The error reporting addon could not be verified.",
+      diagnosticsCloseGame: "Close the game to install the error reporting addon.",
+      diagnosticsInstalled: "Error reporting addon installed",
+      diagnosticsHelp:
+        "Enable the addon in the game. Exit the game or run /reload to save new reports.",
+      reportEmpty: "No local error reports found.",
+      reportIncomplete: "Some local error reports could not be read.",
+      reportPreview: "Review report",
+      reportConsent:
+        "Review the report, including your character name, realm, and addon list. Clicking Upload sends this one report to the package provider. The provider deletes it after 30 days.",
+      reportSend: "Upload",
+      reportSending: "Uploading report…",
+      reportSent: "Report uploaded",
+      reportCleanupRunning: "Close the game so confirmed reports can be removed from the local file.",
+      reportCleanupPending: "Local cleanup of confirmed reports is pending.",
+      reportSendFailed: "The upload could not be confirmed. The report remains stored locally.",
+      reportChanged: "This report changed. Open the preview again.",
+      reportActionFailed: "The error reporting action failed.",
+      reportMessage: "Error message",
+      reportStack: "Stack trace",
+      reportContext: "Game environment",
+      reportAddons: "Loaded addons",
+      reportId: "Report ID",
+      reportKind: "Type",
+      reportAddon: "Addon",
+      reportFirst: "First seen",
+      reportLast: "Last seen",
+      reportCount: "Occurrences",
+      reportCharacter: "Character",
+      reportRealm: "Realm",
+      reportClass: "Class",
+      reportLevel: "Level",
+      reportLocale: "Game language",
+      reportBuild: "Game build",
+      reportResolution: "Resolution",
+      reportScale: "UI scale",
+      reportVersion: "Package version",
     },
   };
   let language = "de";
@@ -289,6 +387,7 @@
     app_update: null,
     app_problem: null,
     app_checked: null,
+    diagnostics: null,
   };
   let lastFocus = null;
   let appUpdateSnoozed = null;
@@ -613,6 +712,132 @@
   }
   const publicIcon = "./icon.png";
 
+  let lastReports;
+  function renderDiagnostics() {
+    const info = state.profile && state.diagnostics;
+    $("diagnosticsPanel").hidden = !info;
+    const modal = $("reportModal");
+    if (!info?.preview && modal.open && !busy) modal.close();
+    if (!info) return;
+    const install = $("diagnosticsInstall");
+    const installed = info.status === "installed";
+    const update = installed && info.installed !== info.version;
+    const needsInstall = ["missing", "pending"].includes(info.status) || update;
+    $("diagnosticsPanel").classList.toggle("is-warning", info.status === "missing");
+    install.hidden = !needsInstall;
+    install.disabled = state.running;
+    install.textContent = t(
+      update
+        ? "diagnosticsUpdate"
+        : info.status === "pending"
+          ? "diagnosticsRepair"
+          : "diagnosticsInstall",
+    );
+    setText(
+      "diagnosticsStatus",
+      installed
+        ? `${t("diagnosticsInstalled")} · ${info.installed}`
+        : t({
+            folder: "diagnosticsFolder",
+            missing: "diagnosticsMissing",
+            pending: "diagnosticsPending",
+            unreadable: "diagnosticsUnreadable",
+          }[info.status]),
+    );
+    setText("diagnosticsHelp", [
+      info.status === "missing" && t("diagnosticsOptional"),
+      state.running && needsInstall && t("diagnosticsCloseGame"),
+      installed && t("diagnosticsHelp"),
+    ].filter(Boolean).join(" "));
+    const reports = info.reports || [];
+    $("reportReceipt").hidden = !info.receipt;
+    setText("reportReceipt", info.receipt ? `${t("reportSent")} · ${info.receipt}` : "");
+    $("reportCleanup").hidden = !info.queued;
+    setText("reportCleanup", t(state.running ? "reportCleanupRunning" : "reportCleanupPending"));
+    $("reportScanProblem").hidden = !installed || (reports.length && !info.incomplete);
+    setText("reportScanProblem", t(info.incomplete ? "reportIncomplete" : "reportEmpty"));
+    const list = $("reportList");
+    list.hidden = !installed || !reports.length;
+    const key = JSON.stringify([language, reports]);
+    if (key === lastReports) return;
+    lastReports = key;
+    list.replaceChildren();
+    for (const report of reports) {
+      const item = document.createElement("li");
+      const body = document.createElement("div");
+      const message = document.createElement("strong");
+      message.textContent = report.message;
+      const meta = document.createElement("p");
+      meta.textContent = [
+        [report.character, report.realm].filter(Boolean).join(" · "),
+        formatTime(report.last),
+        `×${report.count}`,
+      ].filter(Boolean).join(" · ");
+      body.append(message, meta);
+      const review = document.createElement("button");
+      review.className = "button button-secondary";
+      review.type = "button";
+      review.textContent = t("reportPreview");
+      review.onclick = () => perform("diagnosticsPreview", report.reference);
+      item.append(body, review);
+      list.append(item);
+    }
+  }
+
+  function openReport(preview) {
+    if (!preview?.report) return;
+    const modal = $("reportModal");
+    const report = preview.report;
+    const context = report.context;
+    function facts(id, fields) {
+      const list = $(id);
+      list.replaceChildren();
+      for (const [label, value] of Object.entries(fields)) {
+        const name = document.createElement("dt");
+        const item = document.createElement("dd");
+        name.textContent = t(label);
+        item.textContent = safe(value) || "—";
+        list.append(name, item);
+      }
+    }
+
+    setText("reportMessageValue", report.message);
+    setText("reportStackValue", report.stack || "—");
+    facts("reportFacts", {
+      reportId: report.id,
+      reportKind: report.kind,
+      reportAddon: report.addon,
+      reportFirst: formatTime(report.first),
+      reportLast: formatTime(report.last),
+      reportCount: report.count,
+    });
+    facts("reportContextFacts", {
+      reportCharacter: context.character,
+      reportRealm: context.realm,
+      reportClass: context.class,
+      reportLevel: context.level,
+      reportLocale: context.locale,
+      reportBuild: context.build,
+      reportResolution: context.resolution,
+      reportScale: context.scale,
+      reportVersion: context.version,
+    });
+    const addons = context.addons || [];
+    $("reportAddonList").replaceChildren(
+      ...addons.map(({ name, version }) => {
+        const item = document.createElement("li");
+        item.textContent = [name, version].filter(Boolean).join(" · ");
+        return item;
+      }),
+    );
+    $("reportAddons").open = false;
+    setText("reportAddonsTitle", `${t("reportAddons")} (${addons.length})`);
+    $("reportSendProblem").hidden = true;
+    $("reportPreview").scrollTop = 0;
+    modal.showModal();
+    $("reportCancel").focus();
+  }
+
   function updateView() {
     const { profile, source } = state;
     const active = Boolean(profile);
@@ -678,21 +903,27 @@
       first: ["installNew", "install", "download", "installNew"],
       current: ["upToDate", "check", "refresh-cw", "checkNow"],
     }[mode];
+    const canReload = active && state.can_reload;
+    const dateText = (date) => {
+      if (!date) return "";
+      const time = formatTime(date.committed ?? date.published);
+      return time
+        ? (date.committed ? "Commit" : t("published")) + " · " + time
+        : "";
+    };
     const detail = pending
       ? t("recoverConfirmCopy")
       : !path
         ? t("firstRunDetail")
-        : running && action === "install"
-          ? t("gameRunning")
-          : latest
-            ? [
-                formatTime(latest.published),
-                formatBytes(latest.bytes),
-                t("signed"),
-              ]
-                .filter(Boolean)
-                .join("  ·  ")
-            : t("noChangelog");
+        : running && canReload && ["install", "check"].includes(action)
+          ? t("reloadGame")
+          : running && action === "install"
+            ? t("gameRunning")
+            : latest
+              ? [formatBytes(latest.bytes), t("signed")]
+                  .filter(Boolean)
+                  .join("  ·  ")
+              : t("noChangelog");
 
     for (const [id, value] of Object.entries({
       overviewTitle: active ? t(title) : "",
@@ -701,6 +932,11 @@
       runningGame: profile?.game,
       installedVersion: active ? installed || "—" : "",
       availableVersion: active ? available || "—" : "",
+      availableDate: active ? dateText(latest) : "",
+      installedDate:
+        active && installed
+          ? dateText(installed === available ? latest : state.installed_date)
+          : "",
       sourceValue: t(
         active
           ? "connectedOnline"
@@ -732,7 +968,9 @@
     primary.querySelector("img").src = "./icons/" + icon + ".svg";
     primary.querySelector("span").textContent = active ? t(label) : "";
     primary.disabled =
-      !active || (running && ["install", "recover"].includes(action));
+      !active ||
+      (running &&
+        (action === "recover" || (action === "install" && !canReload)));
     $("restoreButton").disabled = !active || running || (!backup && !pending);
     $("restoreButton").title = backup || "";
     $("autoToggle").disabled = !active || !path || pending;
@@ -756,6 +994,7 @@
     renderNotes("fullNotesList");
     renderModuleGrid();
     showAddons();
+    renderDiagnostics();
     renderAppUpdate();
   }
 
@@ -777,6 +1016,7 @@
       "Game directory changed": "wrongFolder",
       "Tauri runtime": "noRuntime",
       "Tauri-Runtime": "noRuntime",
+      "Saved report changed": "reportChanged",
     };
     const key = Object.keys(errors).find((k) => text.includes(k));
     return t(key ? errors[key] : fallback);
@@ -811,6 +1051,8 @@
             install: "installing",
             appInstall: "installing",
             appCheck: "appChecking",
+            diagnosticsInstall: "installing",
+            diagnosticsSend: "reportSending",
             restore: "restoring",
             recover: "recovering",
           }[action] || "checking",
@@ -820,6 +1062,12 @@
       if (action === "activate") {
         $("inviteSubmit").disabled = true;
         setText("inviteSubmit", t("activating"));
+      }
+      if (action === "diagnosticsSend") {
+        $("reportModal").setAttribute("aria-busy", "true");
+        $("reportSendProblem").hidden = true;
+        $("reportSend").disabled = $("reportCancel").disabled = true;
+        setText("reportSend", t("reportSending"));
       }
     }
     try {
@@ -833,12 +1081,21 @@
       if (["restore", "recover", "install"].includes(action))
         showToast(t(action === "install" ? "installedOK" : "restored"));
       if (action === "appInstall") showToast(t("appRestart"));
+      if (action === "diagnosticsPreview") openReport(state.diagnostics?.preview);
+      if (action === "diagnosticsSend") {
+        $("reportModal").close();
+        showToast(t("reportSent"));
+      }
       if (action === "appCheck" && state.app_problem)
         showToast(errorText(state.app_problem, "appProblem"), true);
     } catch (error) {
       try {
         normalizeState(await invoke("status"));
       } catch {}
+      if (action === "diagnosticsSend" && $("reportModal").open) {
+        setText("reportSendProblem", errorText(error, "reportSendFailed"));
+        $("reportSendProblem").hidden = false;
+      }
       showToast(
         errorText(
           error,
@@ -846,7 +1103,11 @@
             ? "appProblem"
             : ["activate", "check", "disconnect"].includes(action)
               ? "connectionFailed"
-              : "unknownError",
+              : action === "diagnosticsSend"
+                ? "reportSendFailed"
+                : action.startsWith("diagnostics")
+                  ? "reportActionFailed"
+                  : "unknownError",
         ),
         true,
       );
@@ -855,6 +1116,11 @@
         if (state.source === "online") $("inviteInput").value = "";
         $("inviteSubmit").disabled = false;
         setText("inviteSubmit", t("activate"));
+      }
+      if (action === "diagnosticsSend") {
+        $("reportModal").removeAttribute("aria-busy");
+        $("reportSend").disabled = $("reportCancel").disabled = false;
+        setText("reportSend", t("reportSend"));
       }
       busy = false;
       $("mainContent").removeAttribute("aria-busy");
@@ -940,6 +1206,24 @@
     updateView();
   };
   $("appCheckButton").onclick = () => perform("appCheck");
+  $("diagnosticsInstall").onclick = () => perform("diagnosticsInstall");
+  $("reportCancel").onclick = () => {
+    if (!busy) $("reportModal").close();
+  };
+  $("reportModal").oncancel = (event) => {
+    if (busy) event.preventDefault();
+  };
+  $("reportModal").onclose = () => {
+    for (const id of ["reportMessageValue", "reportStackValue", "reportAddonsTitle"])
+      setText(id, "");
+    for (const id of ["reportFacts", "reportContextFacts", "reportAddonList"])
+      $(id).replaceChildren();
+    if (state.diagnostics?.preview && !busy) perform("diagnosticsCancel");
+  };
+  $("reportSend").onclick = () => {
+    const reference = state.diagnostics?.preview?.reference;
+    if (reference) perform("diagnosticsSend", reference);
+  };
   $("settingsChooseButton").onclick = () => perform("choose");
   $("restoreButton").onclick = () =>
     confirmAction(state.pending ? "recover" : "restore");
@@ -979,7 +1263,8 @@
     ).catch(() => {});
   }
   window.setInterval(() => {
-    if (!document.hidden && $("modalBackdrop").hidden) perform("status");
+    if (!document.hidden && $("modalBackdrop").hidden && !$("reportModal").open)
+      perform("status");
   }, 15000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) perform("status");

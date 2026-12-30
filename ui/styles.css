@@ -1035,6 +1035,15 @@ body {
   border-left: 1px solid #39424b;
   padding-left: 22px;
 }
+.version-date {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.version-date:empty {
+  display: none;
+}
 .version-row strong {
   color: var(--text);
   font-size: 17px;
@@ -1637,4 +1646,121 @@ html:not([data-view="activation"], [data-view="overview"]) #appUpdateBanner {
 #overviewTitle,
 .activation-panel h1 {
   overflow-wrap: anywhere;
+}
+
+.diagnostics-panel {
+  margin-block: 14px;
+  padding: 18px 20px;
+}
+
+.diagnostics-panel.is-warning {
+  border-color: #9a6b30;
+}
+
+.diagnostics-panel .section-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.diagnostics-panel p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.diagnostics-status {
+  font-weight: 650;
+}
+
+.diagnostics-panel.is-warning .diagnostics-status,
+#reportScanProblem,
+#reportSendProblem {
+  color: #ffcb83;
+}
+
+.report-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.report-list li div {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(660px, calc(100vw - 40px));
+  max-height: 90vh;
+  overflow: auto;
+  color: inherit;
+}
+
+.report-modal::backdrop {
+  background: rgb(5 8 13 / 79%);
+}
+
+.report-review-body {
+  max-height: min(48vh, 500px);
+  overflow: auto;
+  margin-top: 16px;
+  padding: 0 12px 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.report-review-body h3 {
+  margin: 12px 0 6px;
+  font-size: 15px;
+}
+
+.report-review-body h3:first-child {
+  margin-top: 0;
+}
+
+.report-review-body dl {
+  display: grid;
+  grid-template-columns: minmax(102px, 30%) 1fr;
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+
+.report-review-body dt {
+  color: var(--muted);
+}
+
+.report-review-body dd {
+  margin: 0;
+}
+
+.report-review-body summary {
+  margin-top: 12px;
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.report-modal pre {
+  margin: 0;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.report-modal #reportSendProblem {
+  color: #ffcb83;
 }

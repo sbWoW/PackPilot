@@ -287,10 +287,12 @@
                   <div class="version-row">
                     <span data-i18n="installed"></span
                     ><strong id="installedVersion"></strong>
+                    <span class="version-date" id="installedDate"></span>
                   </div>
                   <div class="version-row">
                     <span data-i18n="available"></span
                     ><strong id="availableVersion"></strong>
+                    <span class="version-date" id="availableDate"></span>
                   </div>
                 </div>
                 <div class="hero-actions">
@@ -323,6 +325,28 @@
                 />
               </div>
             </div>
+            <section
+              class="diagnostics-panel panel"
+              id="diagnosticsPanel"
+              aria-labelledby="diagnosticsTitle"
+              hidden
+            >
+              <div class="section-heading">
+                <h2 id="diagnosticsTitle" data-i18n="diagnosticsTitle"></h2>
+                <button
+                  type="button"
+                  class="button button-secondary"
+                  id="diagnosticsInstall"
+                  hidden
+                ></button>
+              </div>
+              <p class="diagnostics-status" id="diagnosticsStatus"></p>
+              <p id="diagnosticsHelp"></p>
+              <p id="reportReceipt" role="status" hidden></p>
+              <p id="reportCleanup" role="status" hidden></p>
+              <p id="reportScanProblem" role="status" hidden></p>
+              <ul id="reportList" class="report-list" hidden></ul>
+            </section>
             <div class="lower-grid">
               <section class="activity-panel panel">
                 <div class="section-heading">
@@ -498,7 +522,7 @@
                   </div>
                   <p class="settings-help" data-i18n="automaticHelp">
                     Prüft alle 15 Minuten, solange der Updater geöffnet ist.
-                    Installiert Updates, sobald das Spiel geschlossen ist.
+                    Installiert verfügbare Updates automatisch.
                   </p>
                 </section>
                 <section class="settings-card panel app-settings-card">
@@ -689,6 +713,44 @@
         </div>
       </section>
     </div>
+    <dialog
+      class="report-modal confirm-modal panel"
+      id="reportModal"
+      aria-labelledby="reportModalTitle"
+      aria-describedby="reportConsent"
+    >
+      <h2 id="reportModalTitle" data-i18n="reportPreview"></h2>
+      <p id="reportConsent" data-i18n="reportConsent"></p>
+      <div class="report-review-body" id="reportPreview" tabindex="0">
+        <h3 data-i18n="reportMessage"></h3>
+        <pre id="reportMessageValue"></pre>
+        <dl id="reportFacts"></dl>
+        <h3 data-i18n="reportStack"></h3>
+        <pre id="reportStackValue"></pre>
+        <h3 data-i18n="reportContext"></h3>
+        <dl id="reportContextFacts"></dl>
+        <details id="reportAddons">
+          <summary id="reportAddonsTitle"></summary>
+          <ul id="reportAddonList"></ul>
+        </details>
+      </div>
+      <p id="reportSendProblem" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="button button-quiet"
+          id="reportCancel"
+          data-i18n="cancel"
+          autofocus
+        ></button>
+        <button
+          type="button"
+          class="button button-primary"
+          id="reportSend"
+          data-i18n="reportSend"
+        ></button>
+      </div>
+    </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
     <script src="./app.js" defer></script>
   </body>

@@ -4,6 +4,7 @@ use std::fs::File;
 use std::path::PathBuf;
 
 pub(super) const STATE: &str = ".packpilot";
+pub(super) const DIAGNOSTICS_STATE: &str = ".packpilot-diagnostics";
 const JOURNAL_LIMIT: u64 = ((3 * COUNT_LIMIT) * (PATH_LIMIT + 3) + 4096) as u64;
 
 #[derive(Serialize, Deserialize)]
@@ -37,9 +38,9 @@ impl Journal {
     }
 }
 
-fn state_dir(addons: &Path) -> Result<Option<PathBuf>> {
+fn state_dir(addons: &Path, state: &str) -> Result<Option<PathBuf>> {
     directory(addons)?;
-    let dir = addons.join(STATE);
+    let dir = addons.join(state);
     if metadata(&dir)?.is_none() {
         return Ok(None);
     }
@@ -47,10 +48,14 @@ fn state_dir(addons: &Path) -> Result<Option<PathBuf>> {
     Ok(Some(dir))
 }
 
-fn lock(addons: &Path) -> Result<(File, PathBuf)> {
-    let dir = addons.join(STATE);
-    if state_dir(addons)?.is_none() {
-        fs::create_dir(&dir)?;
+fn lock(addons: &Path, state: &str) -> Result<(File, PathBuf)> {
+    let dir = addons.join(state);
+    if state_dir(addons, state)?.is_none() {
+        match fs::create_dir(&dir) {
+            Ok(()) => (),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => directory(&dir)?,
+            Err(error) => return Err(error.into()),
+        }
     }
     let path = dir.join("lock");
     metadata(&path)?;
@@ -65,14 +70,22 @@ fn lock(addons: &Path) -> Result<(File, PathBuf)> {
 }
 
 pub fn pending(addons: &Path) -> bool {
-    state_dir(addons)
+    pending_in(addons, STATE)
+}
+
+pub fn diagnostics_pending(addons: &Path) -> bool {
+    pending_in(addons, DIAGNOSTICS_STATE)
+}
+
+fn pending_in(addons: &Path, state: &str) -> bool {
+    state_dir(addons, state)
         .ok()
         .flatten()
         .is_some_and(|dir| dir.join("pending").symlink_metadata().is_ok())
 }
 
-pub(super) fn check_pending(addons: &Path) -> Result<()> {
-    if let Some(dir) = state_dir(addons)? {
+pub(super) fn check_pending(addons: &Path, state: &str) -> Result<()> {
+    if let Some(dir) = state_dir(addons, state)? {
         ensure!(
             metadata(&dir.join("pending"))?.is_none(),
             "Interrupted update. Recover before continuing."
@@ -125,8 +138,8 @@ fn backup(spec: &Spec, dir: &Path) -> Result<Option<(PathBuf, String)>> {
 
 pub fn backup_version(spec: &Spec, addons: &Path) -> Result<Option<String>> {
     spec.validate()?;
-    check_pending(addons)?;
-    if let Some(dir) = state_dir(addons)? {
+    check_pending(addons, STATE)?;
+    if let Some(dir) = state_dir(addons, STATE)? {
         if let Some((path, version)) = backup(spec, &dir)? {
             ensure!(
                 Inventory::read(spec, &path)?.version.as_deref() == Some(&version),
@@ -226,7 +239,7 @@ fn rollback(spec: &Spec, addons: &Path, dir: &Path) -> Result<()> {
 
 pub fn recover(spec: &Spec, addons: &Path) -> Result<()> {
     spec.validate()?;
-    let (_lock, dir) = lock(addons)?;
+    let (_lock, dir) = lock(addons, STATE)?;
     rollback(spec, addons, &dir)
 }
 
@@ -308,9 +321,38 @@ pub fn install_guarded(
     expected_version: &str,
     before_swap: impl FnOnce() -> Result<()>,
 ) -> Result<()> {
+    install_in(spec, addons, zip, expected_version, STATE, before_swap)
+}
+
+pub fn install_diagnostics_guarded(
+    spec: &Spec,
+    addons: &Path,
+    zip: &Path,
+    expected_version: &str,
+    before_swap: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    spec.validate_diagnostics()?;
+    install_in(
+        spec,
+        addons,
+        zip,
+        expected_version,
+        DIAGNOSTICS_STATE,
+        before_swap,
+    )
+}
+
+fn install_in(
+    spec: &Spec,
+    addons: &Path,
+    zip: &Path,
+    expected_version: &str,
+    state: &str,
+    before_swap: impl FnOnce() -> Result<()>,
+) -> Result<()> {
     spec.validate()?;
     ensure!(valid_version(expected_version), "Invalid package version");
-    let (_lock, dir) = lock(addons)?;
+    let (_lock, dir) = lock(addons, state)?;
     rollback(spec, addons, &dir)?;
     replace(spec, addons, &dir, expected_version, before_swap, |out| {
         archive::unpack(spec, zip, out)
@@ -328,7 +370,7 @@ pub fn restore_guarded(
     before_swap: impl FnOnce() -> Result<()>,
 ) -> Result<()> {
     spec.validate()?;
-    let (_lock, dir) = lock(addons)?;
+    let (_lock, dir) = lock(addons, STATE)?;
     rollback(spec, addons, &dir)?;
     let (path, version) = backup(spec, &dir)?.context("No previous version")?;
     let inventory = Inventory::read(spec, &path)?;

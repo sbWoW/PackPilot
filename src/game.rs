@@ -26,6 +26,16 @@ pub fn running(profile: &Profile) -> Result<bool> {
         .values()
         .any(|p| matches_process(&p.name().to_string_lossy(), &profile.processes)))
 }
+pub fn can_reload(profile: &Profile) -> bool {
+    profile.store_game == "wow"
+}
+pub fn allow_install(profile: &Profile) -> Result<()> {
+    if can_reload(profile) {
+        Ok(())
+    } else {
+        closed(profile)
+    }
+}
 pub fn closed(profile: &Profile) -> Result<()> {
     ensure!(!running(profile)?, "Game is running");
     Ok(())

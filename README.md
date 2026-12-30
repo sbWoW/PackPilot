@@ -6,7 +6,7 @@ PackPilot installiert signierte Addon-Pakete unter Windows und macOS. Die App st
 
 1. Lade das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases) herunter. Entpacke es vollständig in einen beschreibbaren Ordner. Starte unter Windows `PackPilot.exe` und auf dem Mac `PackPilot.app`. Behalte Dateinamen und Begleitdateien bei.
 2. Füge bei **Einladung aktivieren** den vollständigen persönlichen Link ein. Der Link gilt einmalig für ein Gerät. Der Gerätezugang liegt im macOS-Schlüsselbund bzw. in der Windows-Anmeldeinformationsverwaltung.
-3. Nach der Aktivierung zeigt die App das Profil des Anbieters mit Logo, Spiel, Modulen und Zusatzaddons. Prüfe den erkannten Spielordner oder wähle ihn aus. Schließe das Spiel vor der Installation.
+3. Nach der Aktivierung zeigt die App das Profil des Anbieters mit Logo, Spiel, Modulen und Zusatzaddons. Prüfe den erkannten Spielordner oder wähle ihn aus. Bei WoW kann das Spiel während eines Updates geöffnet bleiben. Warte, bis PackPilot fertig ist, und gib dann im Spiel `/reload` ein. Für Reparaturen und Wiederherstellungen das Spiel schließen.
 
 **Verbindung trennen** entfernt den Gerätezugang und das Profil aus der App. Installierte Dateien und Sicherungen bleiben erhalten. Zum erneuten Verbinden brauchst du eine neue Einladung.
 
@@ -18,6 +18,16 @@ PackPilot installiert signierte Addon-Pakete unter Windows und macOS. Die App st
 - Paket- und App-Updates verwenden getrennte Signaturschlüssel. Die Automatik für beide ist standardmäßig aus. Der Client überprüft Signatur, Dateigröße, Prüfsumme, Pfade, Modulbestand und Paketversion vor dem Austausch.
 
 PackPilot legt Transaktionsdaten und Sicherungen unter `.packpilot` im Zielordner ab. Eine Wiederherstellung setzt dieselbe signierte Installationskonfiguration voraus. Bei einer unterbrochenen Installation zuerst die Reparatur durchführen. Bei geänderten Installationsregeln den Anbieter kontaktieren und die Sicherungen aufbewahren.
+
+## Fehlerberichte für WoW
+
+Wenn dein Anbieter Fehlerberichte unterstützt, findest du in der Übersicht ein optionales Fehler-Addon. Schließe WoW vor der Installation. Starte das Spiel und aktiviere das Fehler-Addon in der Addon-Liste. Nach einem Fehler kannst du das Spiel beenden oder `/reload` eingeben, um den Bericht zu speichern.
+
+Öffne in der Übersicht **Bericht prüfen**, um die Daten vor dem Senden zu sehen. Der Bericht kann den Charakternamen, Realm, Klasse, Spielversion, Addon-Liste und die Fehlermeldung samt Stacktrace enthalten. **Hochladen** sendet genau den ausgewählten Bericht an den Anbieter. Der Anbieter löscht ihn nach 30 Tagen. Ein bestätigter Bericht wird aus der lokalen Datei entfernt, sobald WoW geschlossen ist und der gespeicherte Bericht weiterhin mit dem gesendeten übereinstimmt.
+
+## Eigene Projekte anbieten
+
+Die [Schritt-für-Schritt-Anleitung](docs/PROJEKTE.md) führt vom ersten Beispielpaket bis zur Einladung. Für eigene Publisher und KI-Agenten gibt es die [technische Spezifikation](docs/PROTOKOLL.md), ein [JSON-Schema](docs/project.schema.json) und ein [getestetes Beispiel](docs/example/project.json). Ein unabhängiger Anbieter mit eigenem Signaturschlüssel braucht einen passenden Client-Build.
 
 ## Entwicklung
 

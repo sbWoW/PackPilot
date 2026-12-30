@@ -1,0 +1,29 @@
+{
+  "profile": {
+    "name": "Demo Pack",
+    "game": "Example Game",
+    "logo": "",
+    "store_game": "example",
+    "directory": "Example Game",
+    "path": ["Interface", "AddOns"],
+    "processes": ["ExampleGame*"],
+    "suffixes": ["_Demo", ""],
+    "interface_keys": ["Interface-Demo", "Interface"],
+    "spec": {
+      "modules": ["Demo"],
+      "interface": "42",
+      "marker": "X-Demo",
+      "libraries": ["Main.lua"],
+      "scripts": ["Main.lua"]
+    },
+    "modules": [
+      {
+        "folder": "Demo",
+        "description": { "de": "Zeigt die Begrüßung an.", "en": "Shows the greeting." }
+      }
+    ],
+    "catalog": []
+  },
+  "addons": [],
+  "notes": ["Erste Demoversion"]
+}
