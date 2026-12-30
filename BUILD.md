@@ -54,7 +54,7 @@ Die öffentlichen Schlüssel `app-release.pub` und `tauri-app.pub` sind Bestandt
 ## Release erstellen
 
 1. Die Version in `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, `package.json` und `package-lock.json` abgleichen. Sie muss neuer als alle veröffentlichten stabilen Versionen sein. Den Commit auf dem Standardbranch mit einem erfolgreichen Build prüfen.
-2. Den zugehörigen Versionstag anlegen und pushen. Für die erste Version ist das `v0.1.0`.
+2. Den geprüften Commit ohne CI-Skip-Anweisung mit dem passenden Versionstag versehen und den Tag pushen. Das erste Release ist `v0.1.1`. Der frühere Tag `v0.1.0` bleibt ohne Release.
 3. Den Workflow **Release PackPilot** öffnen und den Veröffentlichungsjob der Umgebung `app-release` nach Prüfung freigeben. Er verwendet die drei geprüften App-Builds des Tags und veröffentlicht erst nach erfolgreicher Signaturprüfung und vollständigem Upload.
 4. Die erste Installation erfolgt über das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases/latest). Für automatische App-Updates muss die Release-Seite ohne Anmeldung erreichbar sein.
 
