@@ -22,6 +22,8 @@ cargo test --locked --workspace --no-default-features
 
 Auf einem Windows-x64-System erzeugt `npm run windows:portable` ein ZIP in `out/` mit `PackPilot.exe`, `WebView2Loader.dll`, `LICENSE.txt` und `START.txt`. Das gesamte ZIP in einen beschreibbaren Ordner entpacken und dort `PackPilot.exe` starten. Die EXE erhält im Standardbuild keine Authenticode-Signatur.
 
+Für den lokalen Windows-Build auf einem Mac benötigt derselbe Befehl eine Rust-Toolchain mit dem Ziel `x86_64-pc-windows-gnullvm`, LLVM-MinGW mit `x86_64-w64-mingw32-clang` im Suchpfad und bsdtar als `tar`. Mit `cargo test --locked --bin packpilot --features custom-protocol portable::tests::real_windows_package -- --ignored --exact` lässt sich das erzeugte Archiv auf dem Build-Rechner durch den Update-Entpacker prüfen.
+
 Auf einem Mac erzeugen die folgenden Befehle das ZIP für die Architektur des lokalen Systems. Es enthält `PackPilot.app` mit einer Ad-hoc-Codesignatur. Eine Developer-ID-Signatur und Apple-Notarisierung sind im Standardworkflow nicht eingerichtet.
 
 ```sh

@@ -6,7 +6,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   appVersion,
   out,
@@ -15,17 +15,24 @@ import {
   writeChecksum,
 } from "./build-artifacts.mjs";
 
-if (process.platform !== "win32" || process.arch !== "x64") {
-  throw Error("The portable ZIP requires a native Windows x64 toolchain");
-}
+const native = process.platform === "win32";
 appVersion();
 process.chdir(root);
 
-const triple = "x86_64-pc-windows-msvc";
-const target = join(root, "target", "windows-portable");
+const triple = native ? "x86_64-pc-windows-msvc" : "x86_64-pc-windows-gnullvm";
+const target = resolve(
+  process.env.CARGO_TARGET_DIR ?? "target",
+  "windows-portable",
+);
 const env = { ...process.env, CARGO_TARGET_DIR: target };
 env.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS ??=
   "-C target-feature=+crt-static";
+if (!native) {
+  env.CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER ??=
+    "x86_64-w64-mingw32-clang";
+  env.CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_RUSTFLAGS ??=
+    "-C link-arg=-static";
+}
 const run = (binary, args) =>
   execFileSync(binary, args, { env, stdio: "inherit" });
 run("cargo", [
@@ -115,7 +122,9 @@ writeFileSync(
     ].join("\r\n"),
 );
 
-const tar = join(process.env.SystemRoot, "System32", "tar.exe");
+const tar = native
+  ? join(process.env.SystemRoot, "System32", "tar.exe")
+  : "tar";
 const name = targets["windows-x86_64"];
 const zip = join(stage, name);
 run(tar, ["-a", "-cf", zip, "-C", stage, ...files]);
