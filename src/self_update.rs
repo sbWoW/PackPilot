@@ -180,6 +180,7 @@ pub(crate) fn start_loop(shared: Shared, handle: tauri::AppHandle) {
                 || (state.config.server.is_some()
                     && (state.waiting_for_game || Instant::now() >= state.next));
             if let Err(e) = state.tick(initial) {
+                state.invalidate_denied_access(&e);
                 state.problem = Some(format!("{e:#}"))
             }
             drop(state);

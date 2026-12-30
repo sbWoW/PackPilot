@@ -6,6 +6,10 @@ use zeroize::Zeroizing;
 #[derive(Default)]
 pub(super) struct DeviceAccess(RefCell<Option<(String, Zeroizing<String>)>>);
 
+pub(super) fn denied(error: &anyhow::Error) -> bool {
+    error.root_cause().to_string() == "Server HTTP 401"
+}
+
 impl DeviceAccess {
     pub fn clear(&self) {
         self.0.take();
@@ -32,10 +36,7 @@ impl DeviceAccess {
         }
         let result = send(&cache.as_ref().expect("loaded device access").1);
         // Never replay a failed request, including an upload. A later action can read a replacement.
-        if result
-            .as_ref()
-            .is_err_and(|error| error.root_cause().to_string() == "Server HTTP 401")
-        {
+        if result.as_ref().is_err_and(denied) {
             *cache = None;
         }
         result

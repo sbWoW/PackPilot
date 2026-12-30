@@ -439,6 +439,17 @@ impl App {
         self.problem = None;
         Ok(())
     }
+    fn invalidate_denied_access(&mut self, error: &anyhow::Error) {
+        if device_access::denied(error) {
+            self.device.clear();
+            self.release = None;
+            self.checked = None;
+            self.waiting_for_game = false;
+            self.report_preview = None;
+            self.report_receipt = None;
+        }
+    }
+
     fn tick(&mut self, initial: bool) -> Result<()> {
         if self.config.server.is_none() {
             return Ok(());
@@ -498,24 +509,15 @@ async fn run(
             app.updates.problem = None;
         } else if action.starts_with("diagnostics") {
             if let Err(e) = app.report_action(&action, value.as_deref().unwrap_or_default()) {
-                let detail = e.to_string();
-                if detail == "Server HTTP 401" {
-                    app.release = None;
-                    app.checked = None;
-                    app.waiting_for_game = false;
-                }
-                return Err(detail);
+                app.invalidate_denied_access(&e);
+                return Err(e.to_string());
             }
         } else if action == "status" {
             let _ = app.sweep_reports();
         } else {
             if let Err(e) = app.perform(&action, value.as_deref().unwrap_or_default()) {
                 let detail = format!("{e:#}");
-                if detail.contains("Server HTTP 401") {
-                    app.release = None;
-                    app.checked = None;
-                    app.waiting_for_game = false;
-                }
+                app.invalidate_denied_access(&e);
                 app.problem = Some(detail.clone());
                 return Err(detail);
             }
@@ -601,6 +603,20 @@ mod tests {
             entry(&endpoint)?.get_password(),
             Err(keyring::Error::NoEntry)
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn denied_download_clears_checked_state_even_after_a_successful_poll() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut app = App::load(dir.path())?;
+        app.checked = Some(42);
+        app.waiting_for_game = true;
+        app.invalidate_denied_access(&anyhow::anyhow!("offline"));
+        assert_eq!(app.checked, Some(42));
+        app.invalidate_denied_access(&anyhow::anyhow!("Server HTTP 401").context("package"));
+        assert!(app.checked.is_none());
+        assert!(!app.waiting_for_game);
         Ok(())
     }
 
