@@ -1,0 +1,59 @@
+# PackPilot bauen und veröffentlichen
+
+## Testen und bauen
+
+Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Actions** manuell gestartet werden. Er verwendet Node.js 24 und die beiden Lockfiles. Die Browser- und Rust-Basistests laufen mit lokalen Testdaten auf Ubuntu. Die Desktop-Builds und nativen Rust-Tests laufen auf den jeweiligen Zielplattformen. Unter Windows prüft zusätzlich ein Test das erzeugte portable ZIP.
+
+| Plattform           | GitHub-Runner    | ZIP                          |
+| ------------------- | ---------------- | ---------------------------- |
+| Windows x64         | `windows-2025`   | `PackPilot-Windows-x64.zip`  |
+| macOS Apple Silicon | `macos-15`       | `PackPilot-macOS-arm64.zip`  |
+| macOS Intel         | `macos-15-intel` | `PackPilot-macOS-x86_64.zip` |
+
+Die ZIPs und SHA-256-Prüfsummen stehen im jeweiligen Workflow-Lauf unter **Artifacts**. Im privaten Repository haben angemeldete Personen mit Repository-Zugriff Zugriff auf diese Downloads. Die Artefakte enthalten die App. Build und Tests brauchen weder Signierschlüssel noch Zugangsdaten zu einer Paketquelle.
+
+Für lokale Tests und Builds Node.js 24, eine aktuelle stabile Rust-Toolchain und Chrome installieren. Für einen Desktop-Build zusätzlich die Voraussetzungen der jeweiligen Plattform einrichten. Unter Windows gehören dazu die MSVC-Toolchain, die Visual Studio C++ Build Tools, ein Windows SDK und Microsoft Edge WebView2. Unter macOS werden die Xcode Command Line Tools benötigt. [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/)
+
+```sh
+npm ci
+npm test
+cargo test --locked --workspace --no-default-features
+```
+
+Auf einem Windows-x64-System erzeugt `npm run windows:portable` ein ZIP in `out/` mit `PackPilot.exe`, `WebView2Loader.dll`, `LICENSE.txt` und `START.txt`. Das gesamte ZIP in einen beschreibbaren Ordner entpacken und dort `PackPilot.exe` starten. Die EXE erhält im Standardbuild keine Authenticode-Signatur.
+
+Auf einem Mac erzeugen die folgenden Befehle das ZIP für die Architektur des lokalen Systems. Es enthält `PackPilot.app` mit einer Ad-hoc-Codesignatur. Eine Developer-ID-Signatur und Apple-Notarisierung sind im Standardworkflow nicht eingerichtet.
+
+```sh
+npm run build -- -- --locked
+node scripts/macos-package.mjs
+```
+
+## Geschützte Release-Umgebung einrichten
+
+Unter **Settings → Environments** im Repository `sbWoW/PackPilot` eine Umgebung namens `app-release` anlegen. Unter **Deployment branches and tags** die Option **Selected branches and tags** auswählen und genau die Tag-Regel `v*` hinzufügen. Mit **Required reviewers** die Veröffentlichung bestätigen lassen und das Umgehen der Schutzregeln für Administratoren deaktivieren. Die Berechtigung zum Erstellen und Ändern von `v*`-Tags im Repository auf die Release-Verantwortlichen beschränken.
+
+Private Repositories brauchen mindestens GitHub Pro, Team oder Enterprise für Umgebungen und deren Tag-Regeln. In privaten Repositories stehen **Required reviewers** nur mit Enterprise zur Verfügung. Die privaten Build-Artefakte sind unabhängig davon nutzbar. Die Signierschlüssel erst hinter den eingerichteten Schutzregeln hinterlegen. [GitHub-Dokumentation zu Umgebungen](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+In `app-release` diese **Environment secrets** hinterlegen und die privaten Schlüssel außerhalb des Repositorys gesichert aufbewahren.
+
+| Secret                               | Wert                                                            |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `APP_RELEASE_SIGNING_KEY`            | Standard-Base64 des 32-Byte-Ed25519-Seeds für `app-release.pub` |
+| `TAURI_SIGNING_PRIVATE_KEY`          | Inhalt des privaten Tauri-Schlüssels zu `tauri-app.pub`         |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Passwort des Tauri-Schlüssels, falls gesetzt                    |
+
+Die öffentlichen Schlüssel `app-release.pub` und `tauri-app.pub` sind Bestandteil des Repositorys. Der Tauri-Schlüssel in `tauri.conf.json` muss `tauri-app.pub` entsprechen. Für Releases verwendet GitHub Actions den integrierten `GITHUB_TOKEN` mit Schreibrecht für `contents` im Veröffentlichungsjob.
+
+## Release erstellen
+
+1. Die Version in `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, `package.json` und `package-lock.json` abgleichen. Sie muss neuer als alle veröffentlichten stabilen Versionen sein. Den Commit auf dem Standardbranch mit einem erfolgreichen Build prüfen.
+2. Den zugehörigen Versionstag anlegen und pushen. Für die erste Version ist das `v0.1.0`.
+3. Den Workflow **Release PackPilot** öffnen und den Veröffentlichungsjob der Umgebung `app-release` nach Prüfung freigeben. Er verwendet die drei geprüften App-Builds des Tags und veröffentlicht erst nach erfolgreicher Signaturprüfung und vollständigem Upload.
+4. Die erste Installation erfolgt über das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases/latest). Für automatische App-Updates muss die Release-Seite ohne Anmeldung erreichbar sein. Ein privates Repository kann vor der öffentlichen Freigabe über die Build-Artefakte getestet werden.
+
+Der Release-Job signiert pro Plattform ein Manifest mit Version, Größe und SHA-256-Prüfsumme. Beim macOS-Update ist zusätzlich das `PackPilot.app.tar.gz` mit einer versionsgebundenen Tauri-Signatur versehen. Windows verwendet das portable ZIP.
+
+Der Client liest das Manifest unter `releases/latest/download/<ziel>.json` und lädt das Update unter `releases/download/v<version>/<ziel>-<sha256>`. Die Ziele sind `windows-x86_64`, `darwin-aarch64` und `darwin-x86_64`. Die Namen dieser Release-Dateien einschließlich der fehlenden Dateiendung der Updatearchive sind Teil des Client-Protokolls.
+
+Falls ein Upload fehlschlägt, kann GitHub einen Release-Entwurf behalten. Den Entwurf und seine Assets vor einem erneuten Lauf prüfen. Beim erneuten Start nach Bereinigung des unvollständigen Entwurfs erzeugt der Workflow einen vollständigen Release-Satz.

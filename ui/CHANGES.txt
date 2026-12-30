@@ -1,0 +1,8 @@
+The fonts in this folder are modified versions of the named projects and stay under the SIL Open Font License 1.1
+(see the OFL-*.txt files). None of these licences reserves a font name.
+
+Changed by Tools/styles/make.py, so that the figures 0-9 are lining and of equal width by default:
+- Alegreya Sans, Sofia Sans Semi Condensed: the figures of the fonts' own lnum / tnum features are mapped as default.
+- Sofia Sans Semi Condensed Bold: its own lining figures (not the tabular ones) are centred in one common advance width
+  just above the widest outline, so they stand closer. Outlines unchanged.
+- Cabin: it has no tabular figures; its own figures are centred in one common advance width that fits the zero. Outlines unchanged.

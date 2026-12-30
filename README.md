@@ -1,0 +1,32 @@
+# PackPilot
+
+PackPilot installiert signierte Addon-Pakete unter Windows und macOS. Die App startet ohne vorkonfiguriertes Spiel und ohne Paketkatalog. Für Aktualisierungen von PackPilot selbst brauchst du keine Einladung.
+
+## Erste Schritte
+
+1. Lade das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases) herunter. Entpacke es vollständig in einen beschreibbaren Ordner. Starte unter Windows `PackPilot.exe` und auf dem Mac `PackPilot.app`. Behalte Dateinamen und Begleitdateien bei.
+2. Füge bei **Einladung aktivieren** den vollständigen persönlichen Link ein. Der Link gilt einmalig für ein Gerät. Der Gerätezugang liegt im macOS-Schlüsselbund bzw. in der Windows-Anmeldeinformationsverwaltung.
+3. Nach der Aktivierung zeigt die App das Profil des Anbieters mit Logo, Spiel, Modulen und Zusatzaddons. Prüfe den erkannten Spielordner oder wähle ihn aus. Schließe das Spiel vor der Installation.
+
+**Verbindung trennen** entfernt den Gerätezugang und das Profil aus der App. Installierte Dateien und Sicherungen bleiben erhalten. Zum erneuten Verbinden brauchst du eine neue Einladung.
+
+## Was wird geladen?
+
+- Vor der Aktivierung prüft PackPilot nur seinen eigenen Updatekanal auf GitHub. Eine öffentliche Version muss dort veröffentlicht sein, damit die App sie ohne Anmeldung laden kann.
+- Die Adresse für Addons stammt aus dem Einladungslink. PackPilot lädt das signierte Manifest nach der Authentifizierung und hält das Profil im Arbeitsspeicher. Es gibt keinen lokalen Paketimport und keinen eingebauten Ersatzkatalog.
+- Die App prüft die Quelle beim Start und alle 15 Minuten, solange sie geöffnet ist. Ohne erfolgreich abgerufenes Profil sind die Paketfunktionen gesperrt. Der erneute Abruf nach einer Störung benötigt bei gültigem Gerätezugang keine neue Einladung.
+- Paket- und App-Updates verwenden getrennte Signaturschlüssel. Die Automatik für beide ist standardmäßig aus. Der Client überprüft Signatur, Dateigröße, Prüfsumme, Pfade, Modulbestand und Paketversion vor dem Austausch.
+
+PackPilot legt Transaktionsdaten und Sicherungen unter `.packpilot` im Zielordner ab. Eine Wiederherstellung setzt dieselbe signierte Installationskonfiguration voraus. Bei einer unterbrochenen Installation zuerst die Reparatur durchführen. Bei geänderten Installationsregeln den Anbieter kontaktieren und die Sicherungen aufbewahren.
+
+## Entwicklung
+
+[Builds, Plattformen und signierte Releases](BUILD.md) · [Lizenz](LICENSE)
+
+Das Projekt nutzt Tauri, Rust und eine lokal gebündelte Weboberfläche. Die Tests verwenden fiktive Profile. Für den optionalen Integrationstest muss eine lokale Testinstanz eine signierte Veröffentlichung und eine einmalige Einladung bereitstellen.
+
+```sh
+npm ci
+npm test
+cargo test --locked --workspace --features custom-protocol
+```

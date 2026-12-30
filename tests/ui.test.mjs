@@ -1,0 +1,482 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chromium, webkit } from "playwright-core";
+
+const launchBrowser = () =>
+  process.env.PACKPILOT_WEBKIT
+    ? webkit.launch({ executablePath: process.env.PACKPILOT_WEBKIT })
+    : chromium.launch({ channel: "chrome" });
+
+test("activation gates the package workflow and disconnect clears its display", async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 980, height: 680 },
+    });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("requestfailed", (request) => errors.push(request.url()));
+    const profile = {
+      name: "Example Pack",
+      game: "Example Game",
+      logo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uQAAAAASUVORK5CYII=",
+      modules: [
+        {
+          folder: "ExampleCore",
+          description: {
+            de: "Gemeinsame Einstellungen",
+            en: "Shared settings",
+          },
+        },
+        {
+          folder: "ExampleTools",
+          description: { de: "Weitere Werkzeuge", en: "Additional tools" },
+        },
+      ],
+    };
+    await page.addInitScript((profile) => {
+      window.fixture = {
+        path: "",
+        installed: null,
+        source: "none",
+        profile: null,
+        auto: false,
+        backup: null,
+        latest: null,
+        checked: null,
+        problem: null,
+        addons: [],
+        modules: [],
+        running: false,
+        pending: false,
+      };
+      window.calls = [];
+      window.__TAURI__ = {
+        core: {
+          invoke: async (command, { action, value }) => {
+            if (command !== "run") throw Error("wrong command");
+            const s = window.fixture;
+            window.calls.push(action);
+            window.lastValue = value;
+            if (action === "status" && window.delayedScan)
+              await new Promise((resolve) => setTimeout(resolve, 150));
+            if (action === "choose") s.path = "Example Game/Addons";
+            if (action === "activate") {
+              if (value !== "https://updates.example/#invitation") {
+                throw Error("Invalid invite");
+              }
+              s.source = "online";
+              if (!window.serverAvailable) {
+                s.problem = "Missing server profile";
+                throw Error(s.problem);
+              }
+            }
+            if (action === "check" || action === "activate") {
+              s.profile = window.serverAvailable
+                ? { ...profile, logo: "" }
+                : profile;
+              s.problem = null;
+              s.latest ||= {
+                version: "2.1.0",
+                published: 1750000000,
+                bytes: 500,
+                notes: ["<b>literal</b>", "Change 2", "Change 3", "Change 4"],
+              };
+            }
+            if (action === "disconnect") {
+              s.source = "none";
+              s.profile = null;
+            }
+            if (action === "install") {
+              s.installed = s.latest.version;
+              s.backup = "2.0.0";
+              s.modules = profile.modules.map(({ folder }) => folder);
+            }
+            if (action === "restore") {
+              s.installed = s.backup;
+              s.auto = false;
+            }
+            if (action === "recover") s.pending = false;
+            if (action === "auto") s.auto = value === "true";
+            return s;
+          },
+        },
+      };
+    }, profile);
+    await page.goto(new URL("../ui/index.html", import.meta.url).href);
+    const nav = async (view) =>
+      page.locator('.sidebar [data-view-target="' + view + '"]').click();
+    const primary = page.locator("#primary");
+    const invite = page.locator("#inviteInput");
+    const connection = page.locator("#disconnectCard");
+    const disconnect = page.locator("#disconnectButton");
+    const sync = async (obj) => {
+      await page.evaluate((obj) => Object.assign(window.fixture, obj), obj);
+      await page.locator("#refreshButton").click();
+    };
+    const assertNeutral = async () => {
+      assert.equal(await page.title(), "PackPilot");
+      assert.equal(await page.locator("#brandName").innerText(), "PackPilot");
+      assert.equal(
+        await page.locator("#brandLogo").getAttribute("src"),
+        "./icon.png",
+      );
+      assert.equal(
+        await page.locator("#profileLogo").getAttribute("src"),
+        "./icon.png",
+      );
+      assert.equal(
+        await page.locator(".sidebar [data-profile-only]:visible").count(),
+        0,
+      );
+      assert.doesNotMatch(
+        await page.locator("#appShell").textContent(),
+        /Example (?:Pack|Game)|ExampleCore|ExampleTools|2\.1\.0/,
+      );
+    };
+
+    await assertNeutral();
+    assert.equal(await invite.isVisible(), true);
+    assert.equal(await invite.getAttribute("type"), "password");
+    await nav("settings");
+    assert.equal(await connection.isVisible(), false);
+    assert.equal(
+      await page.locator("#settingsChooseButton").isVisible(),
+      false,
+    );
+    await nav("activation");
+    await invite.fill("invitation");
+    await page.locator("#inviteSubmit").click();
+    assert.match(
+      await page.locator("#toast").innerText(),
+      /vollständigen Einladungslink/,
+    );
+    await invite.fill("https://updates.example/#invitation");
+    await page.locator("#inviteSubmit").click();
+    await page.locator("#connectionRetry").waitFor();
+    assert.equal(await invite.isVisible(), false);
+    assert.equal(await invite.inputValue(), "");
+    assert.match(
+      await page.locator("#connectionProblem").innerText(),
+      /kein Paketprofil/,
+    );
+    await assertNeutral();
+    await page.locator("#activationDisconnect").click();
+    assert.equal(await page.locator("#modalBackdrop").isVisible(), true);
+    await page.keyboard.press("Escape");
+    await page.locator("#retryButton").click();
+
+    assert.equal(await page.locator("#brandName").innerText(), profile.name);
+    assert.equal(
+      await page.locator("#brandLogo").getAttribute("src"),
+      profile.logo,
+    );
+    assert.equal(await page.locator("#heroGame").textContent(), profile.game);
+    assert.equal(await primary.getAttribute("data-action"), "choose");
+    await primary.click();
+    assert.equal(await primary.getAttribute("data-action"), "install");
+    assert.equal(await page.locator("#notesList .note-item").count(), 3);
+    assert.equal(await page.locator("#notesList b").count(), 0);
+    await sync({ running: true });
+    assert.equal(await primary.isDisabled(), true);
+    await sync({ running: false });
+    await primary.click();
+    assert.equal(await page.locator("#installedVersion").innerText(), "2.1.0");
+    assert.equal(await page.locator("#moduleCount").innerText(), "2 / 2");
+    await nav("modules");
+    assert.match(
+      await page.locator("#modulesGrid").innerText(),
+      /Gemeinsame Einstellungen/,
+    );
+
+    await nav("settings");
+    assert.equal(await disconnect.innerText(), "Verbindung trennen");
+    await page.locator(".switch-track").click();
+    assert.equal(await page.evaluate(() => window.fixture.auto), true);
+    await page.locator('[data-language="en"]').click();
+    await nav("modules");
+    assert.match(
+      await page.locator("#modulesGrid").innerText(),
+      /Shared settings/,
+    );
+    await nav("overview");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    await page.locator("#restoreButton").click();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#modalBackdrop").isVisible(), false);
+    await page.locator("#restoreButton").click();
+    await page.locator("#modalConfirm").click();
+    assert.equal(await page.locator("#installedVersion").innerText(), "2.0.0");
+    await sync({ pending: true });
+    await primary.click();
+    await page.locator("#modalConfirm").click();
+    assert.equal(await page.evaluate(() => window.calls.at(-1)), "recover");
+
+    const addons = [
+      {
+        folder: "ExtraNotes",
+        name: "Extra Notes",
+        required: false,
+        status: "missing",
+        description: { de: "Notizen hinzufügen", en: "Add notes" },
+      },
+      {
+        folder: "BaseTools",
+        name: "Base Tools",
+        required: true,
+        status: "incompatible",
+        version: "1.0",
+        description: { de: "Gemeinsame Werkzeuge", en: "Shared tools" },
+      },
+      {
+        folder: "QuickView",
+        name: "Quick View",
+        required: false,
+        status: "installed",
+        version: "1.62",
+      },
+      {
+        folder: "OtherTools",
+        name: "Other Tools",
+        status: "missing",
+        alternative: true,
+      },
+    ];
+    await sync({ addons });
+    assert.equal(await page.locator("#addonBadge").innerText(), "2");
+    assert.match(
+      await page.locator("#addonMessage").innerText(),
+      /required addons.*Base Tools/,
+    );
+    await page.locator("#addonNotice").click();
+    assert.equal(
+      await page.locator(".addon-actions .button-primary").count(),
+      2,
+    );
+    const list = page.locator("#addonList");
+    assert.match(await list.innerText(), /Shared tools/);
+    assert.match(await list.innerText(), /Other Tools.*Alternative/);
+    await page.evaluate(() => {
+      window.delayedScan = true;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await list
+      .getByRole("button", {
+        name: "Install in CurseForge · Base Tools",
+        exact: true,
+      })
+      .click();
+    await page.waitForFunction(() => window.calls.at(-1) === "curseforge");
+    await page.evaluate(() => {
+      window.delayedScan = false;
+    });
+    assert.deepEqual(
+      await page.evaluate(() => [window.calls.at(-1), window.lastValue]),
+      ["curseforge", "BaseTools"],
+    );
+    await list
+      .getByRole("button", { name: "Website · Base Tools", exact: true })
+      .click();
+    assert.equal(await page.evaluate(() => window.calls.at(-1)), "addonWeb");
+    await list
+      .getByRole("button", {
+        name: "Install in CurseForge · Other Tools",
+        exact: true,
+      })
+      .click();
+    assert.equal(await page.evaluate(() => window.lastValue), "OtherTools");
+    await page.evaluate(() => (window.fixture.addons[1].status = "installed"));
+    await page.locator("#rescan").click();
+    assert.match(
+      await page.locator("#addonMessage").textContent(),
+      /optional addons.*Extra Notes/,
+    );
+    await page.evaluate(() => {
+      window.fixture.addons[0].status = "installed";
+      window.dispatchEvent(new Event("focus"));
+    });
+    await page.waitForFunction(
+      () => document.querySelector("#addonBadge").hidden,
+    );
+    assert.equal(
+      await page.locator(".addon-actions .button-primary").count(),
+      0,
+    );
+    await nav("settings");
+    await page.locator('[data-language="de"]').click();
+    await nav("addons");
+    assert.match(await list.innerText(), /Gemeinsame Werkzeuge/);
+    await nav("settings");
+    await page.locator('[data-language="en"]').click();
+    await sync({ addons });
+
+    for (const [width, height] of [
+      [980, 680],
+      [800, 580],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const view of [
+        "settings",
+        "changelog",
+        "modules",
+        "addons",
+        "overview",
+      ]) {
+        await nav(view);
+        const metrics = await page
+          .locator(".content-wrap")
+          .evaluate((el) => [
+            el.scrollWidth - el.clientWidth,
+            el.scrollHeight - el.clientHeight,
+          ]);
+        assert.equal(metrics[0], 0, view + " horizontal overflow");
+        if (view === "overview")
+          assert.equal(metrics[1], 0, "overview overflow");
+      }
+    }
+
+    await nav("settings");
+    await disconnect.click();
+    await page.locator("#modalConfirm").click();
+    assert.equal(await connection.isVisible(), false);
+    assert.equal(await invite.isVisible(), true);
+    assert.equal(await list.locator(".addon-row").count(), 0);
+    await assertNeutral();
+    assert.equal(
+      await page
+        .locator(".content-wrap")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
+      "activation horizontal overflow",
+    );
+    await page.evaluate(() => {
+      window.calls.length = 0;
+      window.serverAvailable = true;
+    });
+    await invite.fill("https://updates.example/#invitation");
+    await page.locator("#inviteSubmit").click();
+    await primary.waitFor();
+    assert.equal(await page.locator("#brandName").innerText(), profile.name);
+    assert.equal(
+      await page.locator("#brandLogo").getAttribute("src"),
+      "./icon.png",
+    );
+    assert.equal(
+      await page.evaluate(() => window.calls.includes("check")),
+      false,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("app self-update works before activation and stays bilingual and snoozable", async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 800, height: 580 },
+    });
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.fixture = {
+        source: "none",
+        profile: null,
+        app_version: "0.2.0",
+        app_auto: false,
+        app_online: true,
+        app_update: {
+          version: "0.3.0",
+          notes: ["Schneller Start", "Sicherere Updates"],
+        },
+        app_problem: null,
+        app_checked: 1750000000,
+        addons: [],
+      };
+      window.calls = [];
+      window.__TAURI__ = {
+        core: {
+          invoke: async (command, { action, value }) => {
+            if (command !== "run") throw Error("wrong command");
+            window.calls.push([action, value]);
+            if (action === "appAuto")
+              window.fixture.app_auto = value === "true";
+            if (action === "appCheck") {
+              window.fixture.app_checked = 1750000100;
+              window.fixture.app_problem = null;
+            }
+            if (action === "appInstall") {
+              window.fixture.app_version = "0.3.0";
+              window.fixture.app_update = null;
+            }
+            return window.fixture;
+          },
+        },
+      };
+    });
+    await page.goto(new URL("../ui/index.html", import.meta.url).href);
+    await page.waitForFunction(() =>
+      window.calls.some(([action]) => action === "appReady"),
+    );
+    assert.equal(
+      await page.evaluate(
+        () => window.calls.filter(([action]) => action === "appReady").length,
+      ),
+      1,
+    );
+    assert.equal(await page.locator("#inviteInput").isVisible(), true);
+    assert.equal(await page.locator("#appUpdateBanner").isVisible(), true);
+    assert.equal(await page.locator("#appUpdateVersion").innerText(), "0.3.0");
+    assert.equal(await page.locator("#appUpdateNotes li").count(), 2);
+    assert.equal(
+      await page
+        .locator(".content-wrap")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+      0,
+      "app update has no horizontal overflow",
+    );
+    assert.match(
+      await page.locator("#appUpdateInstall").innerText(),
+      /Jetzt aktualisieren/,
+    );
+    await page.locator("#appUpdateLater").click();
+    assert.equal(await page.locator("#appUpdateBanner").isVisible(), false);
+
+    await page.locator('.sidebar [data-view-target="settings"]').click();
+    assert.equal(await page.locator("#appAutoToggle").isChecked(), false);
+    assert.equal(await page.locator("#appCheckButton").isEnabled(), true);
+    await page.locator("#appCheckButton").click();
+    await page.waitForFunction(() =>
+      window.calls.some(([action]) => action === "appCheck"),
+    );
+    await page.locator(".app-switch-track").click();
+    assert.deepEqual(await page.evaluate(() => window.calls.at(-1)), [
+      "appAuto",
+      "true",
+    ]);
+    await page.locator("#appInstallSettingsButton").click();
+    await page.waitForFunction(() =>
+      window.calls.some(([action]) => action === "appInstall"),
+    );
+    assert.equal(
+      await page.locator("#appUpdateSettingsStatus").innerText(),
+      "0.3.0",
+    );
+    assert.match(
+      await page.locator("#toast").innerText(),
+      /startet automatisch neu/,
+    );
+
+    await page.locator('[data-language="en"]').click();
+    assert.match(
+      await page.locator("#appCheckButton").innerText(),
+      /Check for app updates/,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

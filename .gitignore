@@ -1,0 +1,14 @@
+**/target/
+**/node_modules/
+.local/
+out/
+gen/
+.DS_Store
+*.key
+.env*
+*.log
+*.p12
+icons/android/
+icons/ios/
+icons/Square*
+icons/StoreLogo.png

@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="de" data-view="activation">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0C0F14" />
+    <meta name="description" content="PackPilot" />
+    <title>PackPilot</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell" id="appShell">
+      <a class="skip-link" href="#mainContent" data-i18n="skip"
+        >Zum Inhalt springen</a
+      >
+      <aside class="sidebar" aria-label="Navigation">
+        <div class="brand-lockup">
+          <div class="brand-mark">
+            <img id="brandLogo" src="./icon.png" alt="" />
+          </div>
+          <div class="brand-copy">
+            <div class="brand-name" id="brandName">PackPilot</div>
+            <div class="brand-product" id="brandProduct" hidden>PackPilot</div>
+          </div>
+        </div>
+        <nav
+          class="primary-nav"
+          aria-label="Hauptnavigation"
+          data-i18n-aria="navigation"
+        >
+          <button
+            class="nav-item is-active"
+            type="button"
+            data-view-target="activation"
+          >
+            <img class="nav-icon" src="./icons/key-round.svg" alt="" /><span
+              data-i18n="activation"
+              >Aktivierung</span
+            >
+          </button>
+          <button
+            class="nav-item"
+            type="button"
+            data-view-target="overview"
+            data-profile-only
+            hidden
+          >
+            <img
+              class="nav-icon"
+              src="./icons/layout-dashboard.svg"
+              alt=""
+            /><span data-i18n="overview">Übersicht</span>
+          </button>
+          <button
+            class="nav-item"
+            type="button"
+            data-view-target="changelog"
+            data-profile-only
+            hidden
+          >
+            <img class="nav-icon" src="./icons/git-branch.svg" alt="" /><span
+              data-i18n="changelog"
+              >Changelog</span
+            >
+          </button>
+          <button
+            class="nav-item"
+            type="button"
+            data-view-target="modules"
+            data-profile-only
+            hidden
+          >
+            <img class="nav-icon" src="./icons/package.svg" alt="" /><span
+              data-i18n="modules"
+              >Module</span
+            >
+          </button>
+          <button
+            class="nav-item"
+            type="button"
+            data-view-target="addons"
+            data-profile-only
+            hidden
+          >
+            <img class="nav-icon" src="./icons/layers.svg" alt="" /><span
+              data-i18n="addons"
+            ></span
+            ><strong id="addonBadge" hidden></strong>
+          </button>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="connection-card" id="connectionCard" hidden>
+            <div class="connection-dot" aria-hidden="true"></div>
+            <div>
+              <div class="eyebrow" data-i18n="sourceLabel">Quelle</div>
+              <div
+                class="connection-value"
+                id="sourceValue"
+                data-i18n="sourceNone"
+              >
+                Nicht verbunden
+              </div>
+            </div>
+          </div>
+          <button
+            class="nav-item nav-item-settings"
+            type="button"
+            data-view-target="settings"
+          >
+            <img class="nav-icon" src="./icons/settings-2.svg" alt="" /><span
+              data-i18n="settings"
+              >Einstellungen</span
+            >
+          </button>
+          <div class="version-foot" id="appVersionFoot">PackPilot</div>
+        </div>
+      </aside>
+      <main class="main-area" id="mainContent" tabindex="-1">
+        <header class="topbar">
+          <div class="breadcrumb" id="breadcrumb" data-i18n="activation">
+            Aktivierung
+          </div>
+          <div class="topbar-actions" id="topbarActions" hidden>
+            <div
+              class="sync-status"
+              id="syncStatus"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="sync-dot" aria-hidden="true"></span
+              ><span id="syncLabel" data-i18n="notChecked"
+                >Noch nicht geprüft</span
+              >
+            </div>
+            <button
+              class="icon-button"
+              type="button"
+              id="refreshButton"
+              aria-label="Aktualisieren"
+              data-i18n-aria="refresh"
+              title="Aktualisieren"
+            >
+              <img src="./icons/refresh-cw.svg" alt="" />
+            </button>
+          </div>
+        </header>
+        <div class="content-wrap">
+          <section
+            class="app-update-banner panel"
+            id="appUpdateBanner"
+            hidden
+            aria-labelledby="appUpdateTitle"
+          >
+            <div class="app-update-copy">
+              <h2 id="appUpdateTitle" data-i18n="appUpdateAvailable">
+                Neue Updater-Version
+              </h2>
+              <p id="appUpdateSummary"></p>
+              <strong class="app-update-version" id="appUpdateVersion"></strong>
+              <ul class="app-update-notes" id="appUpdateNotes"></ul>
+            </div>
+            <div class="app-update-actions">
+              <button
+                class="button button-primary"
+                type="button"
+                id="appUpdateInstall"
+              >
+                <img class="button-icon" src="./icons/download.svg" alt="" />
+                <span data-i18n="appInstall">Jetzt aktualisieren</span>
+              </button>
+              <button
+                class="button button-quiet"
+                type="button"
+                id="appUpdateLater"
+                data-i18n="appLater"
+              >
+                Später
+              </button>
+            </div>
+          </section>
+          <section
+            class="view"
+            id="activationView"
+            data-view="activation"
+            aria-labelledby="inviteTitle"
+          >
+            <section class="hero-panel activation-panel panel">
+              <div class="hero-copy">
+                <h1 id="inviteTitle" data-i18n="inviteActivation">
+                  Einladung aktivieren
+                </h1>
+                <div id="inviteEntry">
+                  <p class="activation-help" data-i18n="inviteHelp">
+                    Füge deinen vollständigen persönlichen Einladungslink ein.
+                  </p>
+                  <form class="invite-form" id="inviteForm">
+                    <label
+                      class="sr-only"
+                      for="inviteInput"
+                      data-i18n="inviteLink"
+                      >Einladungslink</label
+                    >
+                    <input
+                      id="inviteInput"
+                      name="invite"
+                      type="password"
+                      required
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="https://…/#…"
+                    />
+                    <button
+                      class="button button-primary"
+                      type="submit"
+                      id="inviteSubmit"
+                      data-i18n="activate"
+                    >
+                      Aktivieren
+                    </button>
+                  </form>
+                </div>
+                <div id="connectionRetry" hidden>
+                  <p
+                    class="activation-help"
+                    id="connectionProblem"
+                    role="status"
+                  ></p>
+                  <div class="hero-actions">
+                    <button
+                      class="button button-primary"
+                      id="retryButton"
+                      type="button"
+                    >
+                      <img
+                        class="button-icon"
+                        src="./icons/refresh-cw.svg"
+                        alt=""
+                      />
+                      <span data-i18n="retry">Erneut versuchen</span>
+                    </button>
+                    <button
+                      class="button button-quiet"
+                      id="activationDisconnect"
+                      type="button"
+                      data-i18n="disconnect"
+                    >
+                      Verbindung trennen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="brand-stage" aria-hidden="true">
+                <div class="orbit orbit-a"></div>
+                <div class="orbit orbit-b"></div>
+                <div class="orbit orbit-c"></div>
+                <div class="brand-halo"></div>
+                <img class="stage-logo" src="./icon.png" alt="" />
+              </div>
+            </section>
+          </section>
+          <section
+            class="view"
+            id="overviewView"
+            data-view="overview"
+            aria-labelledby="overviewTitle"
+            hidden
+          >
+            <button
+              type="button"
+              id="addonNotice"
+              data-view-target="addons"
+              hidden
+            >
+              <img src="./icons/circle-alert.svg" alt="" /><span
+                id="addonMessage"
+                aria-live="polite"
+              ></span
+              ><strong data-i18n="showAddons"></strong
+              ><img src="./icons/chevron-right.svg" alt="" />
+            </button>
+            <div class="hero-panel panel">
+              <div class="hero-copy">
+                <p class="kicker accent-kicker" id="heroGame"></p>
+                <h1 id="overviewTitle"></h1>
+                <p id="heroStateDetail"></p>
+                <div class="version-stack">
+                  <div class="version-row">
+                    <span data-i18n="installed"></span
+                    ><strong id="installedVersion"></strong>
+                  </div>
+                  <div class="version-row">
+                    <span data-i18n="available"></span
+                    ><strong id="availableVersion"></strong>
+                  </div>
+                </div>
+                <div class="hero-actions">
+                  <button
+                    type="button"
+                    class="button button-primary"
+                    id="primary"
+                  >
+                    <img
+                      class="button-icon"
+                      alt=""
+                      src="./icons/refresh-cw.svg"
+                    /><span></span>
+                  </button>
+                </div>
+              </div>
+              <div class="brand-stage" aria-hidden="true">
+                <div class="orbit orbit-a"></div>
+                <div class="orbit orbit-b"></div>
+                <div class="orbit orbit-c"></div>
+                <span class="orbit-tick tick-a"></span
+                ><span class="orbit-tick tick-b"></span
+                ><span class="orbit-tick tick-c"></span>
+                <div class="brand-halo"></div>
+                <img
+                  class="stage-logo"
+                  id="profileLogo"
+                  src="./icon.png"
+                  alt=""
+                />
+              </div>
+            </div>
+            <div class="lower-grid">
+              <section class="activity-panel panel">
+                <div class="section-heading">
+                  <h2 data-i18n="latestChanges"></h2>
+                  <button
+                    class="text-button"
+                    type="button"
+                    data-view-target="changelog"
+                  >
+                    <span data-i18n="allChanges"></span
+                    ><img src="./icons/arrow-right.svg" alt="" />
+                  </button>
+                </div>
+                <div class="notes-list" id="notesList"></div>
+              </section>
+              <section class="modules-panel panel">
+                <div class="section-heading">
+                  <h2 data-i18n="installation"></h2>
+                  <button
+                    class="text-button"
+                    type="button"
+                    data-view-target="settings"
+                  >
+                    <img src="./icons/settings-2.svg" alt="" /><span
+                      data-i18n="settings"
+                    ></span>
+                  </button>
+                </div>
+                <div class="info-row">
+                  <span id="runningGame"></span
+                  ><strong id="runningPill"></strong>
+                </div>
+                <button
+                  class="info-row"
+                  type="button"
+                  data-view-target="modules"
+                >
+                  <span data-i18n="modules"></span
+                  ><strong id="moduleCount"></strong>
+                </button>
+                <div class="info-row">
+                  <span data-i18n="automaticUpdates"></span
+                  ><strong id="autoState"></strong>
+                </div>
+                <button
+                  class="text-button rollback-button"
+                  type="button"
+                  id="restoreButton"
+                  disabled
+                >
+                  <img src="./icons/rotate-ccw.svg" alt="" /><span
+                    id="restoreLabel"
+                  ></span>
+                </button>
+              </section>
+            </div>
+          </section>
+          <section
+            class="view"
+            id="addonsView"
+            data-view="addons"
+            aria-labelledby="addonsTitle"
+            hidden
+          >
+            <div class="view-heading">
+              <h1 id="addonsTitle" data-i18n="addons"></h1>
+              <button id="rescan" class="button button-quiet" type="button">
+                <img
+                  class="button-icon"
+                  alt=""
+                  src="./icons/refresh-cw.svg"
+                /><span data-i18n="rescan"></span>
+              </button>
+            </div>
+            <p class="addon-intro" id="addonIntro"></p>
+            <div class="panel" id="addonList"></div>
+            <p class="addon-foot" data-i18n="addonFoot"></p>
+          </section>
+          <section
+            class="view"
+            id="changelogView"
+            data-view="changelog"
+            aria-labelledby="changelogTitle"
+            hidden
+          >
+            <div class="view-heading">
+              <h1 id="changelogTitle" data-i18n="changelog"></h1>
+              <span class="view-meta" id="changelogMeta"></span>
+            </div>
+            <div class="changelog-list panel" id="fullNotesList"></div>
+          </section>
+          <section
+            class="view"
+            id="modulesView"
+            data-view="modules"
+            aria-labelledby="modulesTitle"
+            hidden
+          >
+            <div class="view-heading">
+              <div>
+                <h1 id="modulesTitle" data-i18n="moduleDetails">
+                  Moduldetails
+                </h1>
+              </div>
+              <span class="view-meta" id="modulesMeta"></span>
+            </div>
+            <div class="modules-grid" id="modulesGrid"></div>
+          </section>
+          <section
+            class="view"
+            id="settingsView"
+            data-view="settings"
+            aria-labelledby="settingsTitle"
+            hidden
+          >
+            <div class="view-heading">
+              <div>
+                <h1 id="settingsTitle" data-i18n="settings">Einstellungen</h1>
+              </div>
+            </div>
+            <div class="settings-layout">
+              <div class="settings-column">
+                <section class="settings-card panel" data-profile-only hidden>
+                  <div class="settings-card-head">
+                    <div>
+                      <p class="kicker" data-i18n="installation">
+                        INSTALLATION
+                      </p>
+                      <h2 data-i18n="gameFolder">Spielordner</h2>
+                    </div>
+                    <span
+                      class="settings-status"
+                      id="pathStatus"
+                      data-i18n="notSet"
+                      >Nicht festgelegt</span
+                    >
+                  </div>
+                  <div class="path-row">
+                    <span
+                      class="path-value"
+                      id="pathValue"
+                      data-i18n="chooseFolderHint"
+                      >Ordner auswählen, um den Pfad zu setzen.</span
+                    ><button
+                      class="button button-secondary"
+                      type="button"
+                      id="settingsChooseButton"
+                      data-i18n="choose"
+                    >
+                      Auswählen
+                    </button>
+                  </div>
+                </section>
+                <section class="settings-card panel" data-profile-only hidden>
+                  <div class="settings-card-head">
+                    <div>
+                      <p class="kicker" data-i18n="updates">UPDATES</p>
+                      <h2 id="autoTitle" data-i18n="automaticUpdates">
+                        Automatische Updates
+                      </h2>
+                    </div>
+                    <label class="switch" for="autoToggle"
+                      ><input
+                        id="autoToggle"
+                        type="checkbox"
+                        aria-labelledby="autoTitle"
+                      /><span class="switch-track"
+                        ><span class="switch-thumb"></span></span
+                      ><span class="switch-label" id="autoLabel"
+                        >Aus</span
+                      ></label
+                    >
+                  </div>
+                  <p class="settings-help" data-i18n="automaticHelp">
+                    Prüft alle 15 Minuten, solange der Updater geöffnet ist.
+                    Installiert Updates, sobald das Spiel geschlossen ist.
+                  </p>
+                </section>
+                <section class="settings-card panel app-settings-card">
+                  <div class="settings-card-head">
+                    <div>
+                      <p class="kicker">PackPilot</p>
+                      <h2 data-i18n="appVersion">Updater-Version</h2>
+                    </div>
+                    <span
+                      class="settings-status"
+                      id="appUpdateSettingsStatus"
+                    ></span>
+                  </div>
+                  <div class="app-settings-toggle">
+                    <div>
+                      <strong id="appAutoTitle" data-i18n="appAuto"
+                        >App-Updates automatisch installieren</strong
+                      >
+                      <p
+                        class="settings-help"
+                        id="appUpdateHelp"
+                        data-i18n="appAutoHelp"
+                      >
+                        Prüft im Hintergrund auf neue Updater-Versionen, solange
+                        die App geöffnet ist.
+                      </p>
+                      <p
+                        class="settings-help app-update-connection-help"
+                        id="appUpdateConnectionHelp"
+                      ></p>
+                    </div>
+                    <label class="switch" for="appAutoToggle"
+                      ><input
+                        id="appAutoToggle"
+                        aria-labelledby="appAutoTitle"
+                        type="checkbox"
+                      /><span class="app-switch-track"
+                        ><span class="switch-thumb"></span></span
+                      ><span class="switch-label" id="appAutoLabel"
+                        >Aus</span
+                      ></label
+                    >
+                  </div>
+                  <p
+                    class="app-update-status"
+                    id="appUpdateStatus"
+                    role="status"
+                    aria-live="polite"
+                  ></p>
+                  <p
+                    class="app-update-problem"
+                    id="appProblem"
+                    role="alert"
+                    hidden
+                  ></p>
+                  <ul
+                    class="app-update-notes"
+                    id="appSettingsNotes"
+                    hidden
+                  ></ul>
+                  <div class="app-update-settings-actions">
+                    <button
+                      class="button button-secondary"
+                      type="button"
+                      id="appCheckButton"
+                    >
+                      <img
+                        class="button-icon"
+                        src="./icons/refresh-cw.svg"
+                        alt=""
+                      />
+                      <span data-i18n="appCheck">Nach Updates suchen</span>
+                    </button>
+                    <button
+                      class="button button-primary"
+                      type="button"
+                      id="appInstallSettingsButton"
+                      hidden
+                    >
+                      <img
+                        class="button-icon"
+                        src="./icons/download.svg"
+                        alt=""
+                      />
+                      <span data-i18n="appInstall">Jetzt aktualisieren</span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+              <div class="settings-column">
+                <div class="language-row panel">
+                  <div>
+                    <p class="kicker" data-i18n="language">LANGUAGE</p>
+                    <strong data-i18n="interfaceLanguage"
+                      >Oberflächensprache</strong
+                    >
+                  </div>
+                  <div
+                    class="language-switch"
+                    role="group"
+                    aria-label="Sprache"
+                    data-i18n-aria="language"
+                  >
+                    <button
+                      class="lang-button is-active"
+                      type="button"
+                      data-language="de"
+                    >
+                      DE</button
+                    ><button
+                      class="lang-button"
+                      type="button"
+                      data-language="en"
+                    >
+                      EN
+                    </button>
+                  </div>
+                </div>
+                <section
+                  class="settings-card panel danger-card"
+                  id="disconnectCard"
+                  hidden
+                >
+                  <div class="settings-card-head">
+                    <div>
+                      <p class="kicker" data-i18n="connection">CONNECTION</p>
+                      <h2 data-i18n="disconnect">Verbindung trennen</h2>
+                    </div>
+                  </div>
+                  <p class="settings-help" data-i18n="disconnectHelp">
+                    Entfernt den Zugang auf diesem Gerät. Die installierten
+                    Addons bleiben erhalten.
+                  </p>
+                  <button
+                    class="button button-danger"
+                    type="button"
+                    id="disconnectButton"
+                    data-i18n="disconnect"
+                  >
+                    Verbindung trennen
+                  </button>
+                </section>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+    <div class="modal-backdrop" id="modalBackdrop" hidden>
+      <section
+        class="confirm-modal panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modalTitle"
+        tabindex="-1"
+      >
+        <button
+          class="modal-close icon-button"
+          type="button"
+          id="modalClose"
+          aria-label="Schließen"
+          data-i18n-aria="close"
+        >
+          <img src="./icons/x.svg" alt="" />
+        </button>
+        <p class="kicker" data-i18n="safetyCheck">SAFETY CHECK</p>
+        <h2 id="modalTitle" data-i18n="rollbackConfirmTitle">
+          Auf Backup zurücksetzen?
+        </h2>
+        <p id="modalCopy" data-i18n="rollbackConfirmCopy">
+          Die aktuelle Installation wird durch das letzte sichere Backup
+          ersetzt. Die Automatik wird ausgeschaltet.
+        </p>
+        <div class="modal-actions">
+          <button
+            class="button button-quiet"
+            type="button"
+            id="modalCancel"
+            data-i18n="cancel"
+          >
+            Abbrechen</button
+          ><button class="button button-danger" type="button" id="modalConfirm">
+            <img class="button-icon" src="./icons/rotate-ccw.svg" alt="" /><span
+              data-i18n="confirmRollback"
+              >Backup wiederherstellen</span
+            >
+          </button>
+        </div>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script src="./app.js" defer></script>
+  </body>
+</html>
