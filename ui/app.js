@@ -53,6 +53,10 @@
       appNoNotes: "Keine Release Notes verfügbar.",
       appRestart: "Der Updater startet automatisch neu.",
       appProblem: "App-Update fehlgeschlagen",
+      secretStore: "Entsperre deinen Schlüsselbund und prüfe, ob Secret Service verfügbar ist. Der Einladungslink wurde noch nicht eingelöst.",
+      appMoveMac: "macOS hat PackPilot schreibgeschützt gestartet. Beende die App, verschiebe sie im Finder aus „Downloads“ in deinen Programme-Ordner und öffne sie dort erneut.",
+      appFolderMac: "PackPilot braucht einen beschreibbaren Ordner. Beende die App und verschiebe sie im Finder in deinen eigenen Programme-Ordner.",
+      appRetry: "Der letzte Versuch wurde unterbrochen. Prüfe den Installationsordner und klicke dann auf „Jetzt aktualisieren“.",
       installed: "Installiert",
       available: "Verfügbar",
       noRelease: "Paket nicht verfügbar",
@@ -140,7 +144,7 @@
       diagnosticsTitle: "Fehlerberichte",
       diagnosticsMissing: "Das Addon für Fehlerberichte fehlt.",
       diagnosticsOptional:
-        "Installiere es, um Spielfehler zu erfassen und dem Paketanbieter zu melden. Die Installation ist optional.",
+        "Die Installation ist optional. Du entscheidest bei jedem Fehler, ob du ihn hochlädst.",
       diagnosticsFolder:
         "Wähle den Spielordner aus, um das optionale Fehler-Addon zu installieren.",
       diagnosticsInstall: "Fehler-Addon installieren",
@@ -148,10 +152,10 @@
       diagnosticsRepair: "Fehler-Addon reparieren",
       diagnosticsPending: "Die Installation des Fehler-Addons wurde unterbrochen.",
       diagnosticsUnreadable: "Das Fehler-Addon konnte nicht geprüft werden.",
-      diagnosticsCloseGame: "Schließe das Spiel, um das Fehler-Addon zu installieren.",
+      diagnosticsReload: "Gib nach der Installation im Spiel /reload ein.",
       diagnosticsInstalled: "Fehler-Addon installiert",
       diagnosticsHelp:
-        "Aktiviere das Addon im Spiel. Beende das Spiel oder lade die Oberfläche mit /reload neu, um neue Berichte zu speichern.",
+        "Aktiviere das Addon im Spiel und gib /reload ein. Mit einem weiteren /reload speicherst du neue Fehlerberichte.",
       reportEmpty: "Keine lokalen Fehlerberichte gefunden.",
       reportIncomplete: "Einige lokale Fehlerberichte konnten nicht gelesen werden.",
       reportPreview: "Bericht prüfen",
@@ -161,7 +165,7 @@
       reportSending: "Bericht wird hochgeladen …",
       reportSent: "Bericht hochgeladen",
       reportCleanupRunning:
-        "Schließe das Spiel, damit bestätigte Berichte aus der lokalen Datei entfernt werden können.",
+        "Bestätigte Berichte werden nach Spielende automatisch aus der lokalen Datei entfernt.",
       reportCleanupPending: "Die lokale Bereinigung bestätigter Berichte steht noch aus.",
       reportSendFailed: "Der Upload konnte nicht bestätigt werden. Der Bericht bleibt lokal gespeichert.",
       reportChanged: "Dieser Bericht hat sich geändert. Öffne die Vorschau erneut.",
@@ -237,6 +241,10 @@
       appNoNotes: "No release notes available.",
       appRestart: "The updater will restart automatically.",
       appProblem: "App update failed",
+      secretStore: "Unlock your keyring and check that Secret Service is available. The invitation has not been redeemed.",
+      appMoveMac: "macOS opened PackPilot as read-only. Quit the app, move it from Downloads to your Applications folder in Finder and reopen it there.",
+      appFolderMac: "PackPilot needs a writable folder. Quit the app and move it to your own Applications folder in Finder.",
+      appRetry: "The last attempt was interrupted. Check the installation folder, then click Update now.",
       installed: "Installed",
       available: "Available",
       noRelease: "Package unavailable",
@@ -322,17 +330,17 @@
       diagnosticsTitle: "Error reports",
       diagnosticsMissing: "The error reporting addon is missing.",
       diagnosticsOptional:
-        "Install it to capture game errors and report them to the package provider. Installation is optional.",
+        "Installation is optional. You choose which errors to upload.",
       diagnosticsFolder: "Choose the game folder to install the optional error reporting addon.",
       diagnosticsInstall: "Install error reporting addon",
       diagnosticsUpdate: "Update error reporting addon",
       diagnosticsRepair: "Repair error reporting addon",
       diagnosticsPending: "The error reporting addon installation was interrupted.",
       diagnosticsUnreadable: "The error reporting addon could not be verified.",
-      diagnosticsCloseGame: "Close the game to install the error reporting addon.",
+      diagnosticsReload: "Run /reload in the game after installation.",
       diagnosticsInstalled: "Error reporting addon installed",
       diagnosticsHelp:
-        "Enable the addon in the game. Exit the game or run /reload to save new reports.",
+        "Enable the addon in the game and run /reload. Run /reload again to save new reports.",
       reportEmpty: "No local error reports found.",
       reportIncomplete: "Some local error reports could not be read.",
       reportPreview: "Review report",
@@ -341,7 +349,7 @@
       reportSend: "Upload",
       reportSending: "Uploading report…",
       reportSent: "Report uploaded",
-      reportCleanupRunning: "Close the game so confirmed reports can be removed from the local file.",
+      reportCleanupRunning: "Confirmed reports will be cleared automatically after you exit the game.",
       reportCleanupPending: "Local cleanup of confirmed reports is pending.",
       reportSendFailed: "The upload could not be confirmed. The report remains stored locally.",
       reportChanged: "This report changed. Open the preview again.",
@@ -699,12 +707,13 @@
     );
     const status = $("appUpdateStatus");
     if (status) status.classList.toggle("is-error", Boolean(state.app_problem));
-    setText(
-      "appProblem",
-      state.app_problem ? errorText(state.app_problem, "appProblem") : "",
-    );
+    const detail = state.app_problem
+      ? errorText(state.app_problem, "appProblem")
+      : "";
     const problem = $("appProblem");
-    if (problem) problem.hidden = !state.app_problem;
+    const showDetail = detail && detail !== t("appProblem");
+    setText("appProblem", showDetail ? detail : "");
+    if (problem) problem.hidden = !showDetail;
     $("appUpdateInstall").disabled = !update;
     $("appInstallSettingsButton").disabled = !update;
     $("appAutoToggle").checked = Boolean(state.app_auto);
@@ -725,7 +734,7 @@
     const needsInstall = ["missing", "pending"].includes(info.status) || update;
     $("diagnosticsPanel").classList.toggle("is-warning", info.status === "missing");
     install.hidden = !needsInstall;
-    install.disabled = state.running;
+    install.disabled = false;
     install.textContent = t(
       update
         ? "diagnosticsUpdate"
@@ -746,7 +755,7 @@
     );
     setText("diagnosticsHelp", [
       info.status === "missing" && t("diagnosticsOptional"),
-      state.running && needsInstall && t("diagnosticsCloseGame"),
+      state.running && needsInstall && t("diagnosticsReload"),
       installed && t("diagnosticsHelp"),
     ].filter(Boolean).join(" "));
     const reports = info.reports || [];
@@ -1001,6 +1010,11 @@
   function errorText(error, fallback = "unknownError") {
     const text = String(error?.message || error);
     const errors = {
+      "Secret Service unavailable": "secretStore",
+      "Mac app translocated": "appMoveMac",
+      "Mac app folder not writable": "appFolderMac",
+      "Start the original PackPilot.app": "appFolderMac",
+      "Previous app update did not complete": "appRetry",
       "Invalid app signature": "signature",
       "App update checksum mismatch": "signature",
       "Server HTTP 401": "unauthorized",

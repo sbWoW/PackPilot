@@ -1,10 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod device_access;
 mod diagnostics;
 mod game;
 #[cfg(target_os = "macos")]
 mod mac_update;
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 mod portable;
 mod self_update;
 use anyhow::{bail, ensure, Context, Result};
@@ -102,6 +103,7 @@ struct View {
     diagnostics: Option<diagnostics::DiagnosticsView>,
 }
 struct App {
+    device: device_access::DeviceAccess,
     updates: self_update::Updates,
     file: PathBuf,
     config: Config,
@@ -138,6 +140,7 @@ impl App {
             Config::default()
         };
         Ok(Self {
+            device: Default::default(),
             config,
             file,
             updates: Default::default(),
@@ -156,6 +159,9 @@ impl App {
         atomic_write(&self.file, &serde_json::to_vec_pretty(&config)?)?;
         if !config.auto {
             self.waiting_for_game = false
+        }
+        if self.config.server != config.server {
+            self.device.clear();
         }
         self.config = config;
         Ok(())
@@ -277,7 +283,9 @@ impl App {
         self.checked = None;
         self.waiting_for_game = false;
         let api = self.api()?;
-        let release = latest(api, &entry(api)?.get_password()?, PUBLIC)?;
+        let release = self
+            .device
+            .request(api, |token| latest(api, token, PUBLIC))?;
         let channel = digest(endpoint(api)?.as_bytes());
         let previous = self
             .config
@@ -334,7 +342,7 @@ impl App {
         }
         game::allow_install(profile)?;
         let api = self.api()?;
-        let bytes = download(api, &entry(api)?.get_password()?, r)?;
+        let bytes = self.device.request(api, |token| download(api, token, r))?;
         let mut file = tempfile::NamedTempFile::new()?;
         file.write_all(&bytes)?;
         file.flush()?;
@@ -350,14 +358,17 @@ impl App {
                 ensure!(self.config.server.is_none(), "Disconnect first");
                 let (server, code) = invite(value)?;
                 let credential = entry(&server)?;
-                let token = activate(&server, code)?;
+                #[cfg(target_os = "linux")]
+                device_access::check_store()?;
+                let token = zeroize::Zeroizing::new(activate(&server, code)?);
                 credential.set_password(&token)?;
                 self.save(Config {
-                    server: Some(server),
+                    server: Some(server.clone()),
                     path: None,
                     auto: false,
                     ..self.config.clone()
                 })?;
+                self.device.remember(&server, token);
                 self.check()?;
             }
             "disconnect" => {
@@ -368,6 +379,7 @@ impl App {
                     Ok(()) | Err(keyring::Error::NoEntry) => (),
                     Err(e) => return Err(e.into()),
                 }
+                self.device.clear();
                 self.release = None;
                 self.checked = None;
                 self.save(Config {
@@ -464,11 +476,11 @@ async fn run(
         }
         if action == "appReady" {
             if !app.updates.ready {
-                #[cfg(windows)]
+                #[cfg(any(windows, target_os = "linux"))]
                 let ack = portable::acknowledge();
                 #[cfg(target_os = "macos")]
                 let ack = mac_update::acknowledge();
-                #[cfg(any(windows, target_os = "macos"))]
+                #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
                 if let Err(e) = ack {
                     app.updates.exiting = true;
                     handle.exit(1);
@@ -540,7 +552,7 @@ fn main() {
     if mac_update::helper_mode() {
         return;
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     if portable::helper_mode() {
         return;
     }
@@ -576,6 +588,22 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "Requires an isolated desktop Secret Service"]
+    fn linux_secret_service() -> Result<()> {
+        device_access::check_store()?;
+        let endpoint = format!("https://test-{}.example", std::process::id());
+        entry(&endpoint)?.set_password("synthetic-value")?;
+        assert_eq!(entry(&endpoint)?.get_password()?, "synthetic-value");
+        entry(&endpoint)?.delete_credential()?;
+        assert!(matches!(
+            entry(&endpoint)?.get_password(),
+            Err(keyring::Error::NoEntry)
+        ));
+        Ok(())
+    }
+
     #[test]
     fn uninvited_is_neutral() -> Result<()> {
         let dir = tempfile::tempdir()?;

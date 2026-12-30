@@ -480,6 +480,22 @@ test("app self-update works before activation and stays bilingual and snoozable"
       "appAuto",
       "true",
     ]);
+    for (const [problem, message] of [
+      ["Mac app translocated", /Finder/],
+      ["Mac app folder not writable", /beschreibbaren Ordner/],
+      ["network problem", null],
+    ]) {
+      await page.evaluate((problem) => {
+        window.fixture.app_problem = problem;
+      }, problem);
+      await page.locator(".app-switch-track").click();
+      await page.waitForFunction(
+        () => document.getElementById("appUpdateStatus").textContent === "App-Update fehlgeschlagen",
+      );
+      if (message) assert.match(await page.locator("#appProblem").innerText(), message);
+      else assert.equal(await page.locator("#appProblem").isVisible(), false);
+    }
+    await page.locator("#appCheckButton").click();
     await page.locator("#appInstallSettingsButton").click();
     await page.waitForFunction(() =>
       window.calls.some(([action]) => action === "appInstall"),
@@ -599,13 +615,33 @@ test("optional reporting uses a separate install and sends only the selected pre
     await panel.waitFor();
     assert.match(await panel.innerText(), /Fehlerberichte fehlt/);
     assert.match(await panel.innerText(), /Installation ist optional/);
-    assert.equal(await install.isDisabled(), true);
+    assert.equal(await install.isEnabled(), true);
+    assert.match(await panel.innerText(), /\/reload/);
+    assert.doesNotMatch(await panel.innerText(), /Schließe das Spiel/);
     assert.equal(await page.locator("#primary").isEnabled(), true);
     await page.locator("#primary").click();
     assert.equal(await page.locator("#installedVersion").innerText(), "2.0");
     assert.equal(await page.evaluate(() => window.calls.some(([action]) => action === "diagnosticsInstall")), false);
-    await page.evaluate(() => (window.fixture.running = false));
+    assert.equal(await page.evaluate(() => window.fixture.running), true);
+    await page.evaluate(() => {
+      Object.assign(window.fixture.latest, {
+        version: "master 1234abcd",
+        committed: 1750000000,
+        notes: ["One example change", "Another change to the interface", "Third change"],
+      });
+      window.fixture.installed = window.fixture.latest.version;
+    });
     await page.locator("#refreshButton").click();
+    await page.waitForFunction(() => document.getElementById("installedVersion").textContent === "master 1234abcd");
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [[1120, 840], [1000, 786]]) {
+      await page.setViewportSize({ width, height });
+      const overflow = await page.locator(".content-wrap").evaluate(
+        (el) => [el.scrollHeight - el.clientHeight, el.scrollWidth - el.clientWidth],
+      );
+      assert.deepEqual(overflow, [0, 0], "the overview fits at " + width + " × " + height);
+    }
+    await page.setViewportSize({ width: 800, height: 580 });
     await install.click();
     assert.match(await panel.innerText(), /Fehler-Addon installiert/);
     const list = page.locator("#reportList");
@@ -640,7 +676,7 @@ test("optional reporting uses a separate install and sends only the selected pre
     await modal.getByRole("button", { name: "Hochladen" }).click();
     await modal.waitFor({ state: "hidden" });
     assert.match(await panel.locator("#reportReceipt").innerText(), /Bericht hochgeladen/);
-    assert.match(await panel.locator("#reportCleanup").innerText(), /Schließe das Spiel/);
+    assert.match(await panel.locator("#reportCleanup").innerText(), /nach Spielende/);
     assert.match(await list.innerText(), /Other error/);
     assert.doesNotMatch(await list.innerText(), /Example error/);
     assert.deepEqual(

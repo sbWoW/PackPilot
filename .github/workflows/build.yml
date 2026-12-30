@@ -54,9 +54,9 @@ jobs:
           - target: darwin-aarch64
             runner: macos-15
             name: PackPilot-macOS-arm64.zip
-          - target: darwin-x86_64
-            runner: macos-15-intel
-            name: PackPilot-macOS-x86_64.zip
+          - target: linux-x86_64
+            runner: ubuntu-24.04
+            name: PackPilot-Linux-x64.zip
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -66,8 +66,24 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - run: npm ci
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev libdbus-1-dev libgtk-3-dev zip xvfb xauth dbus-x11 gnome-keyring
       - name: Test native build
         run: cargo test --locked --workspace --features custom-protocol
+      - name: Build Linux portable ZIP
+        if: runner.os == 'Linux'
+        run: npm run linux:portable
+      - name: Test Linux archive, startup and Secret Service
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+        run: |
+          cargo test --locked --bin packpilot --features custom-protocol portable::tests::real_linux_package -- --ignored --exact
+          xvfb-run -a dbus-run-session -- bash scripts/linux-smoke.sh
       - name: Build Windows portable ZIP
         if: runner.os == 'Windows'
         run: npm run windows:portable

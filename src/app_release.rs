@@ -39,8 +39,8 @@ pub const TARGET: &str = if cfg!(all(windows, target_arch = "x86_64")) {
     "windows-x86_64"
 } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
     "darwin-aarch64"
-} else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
-    "darwin-x86_64"
+} else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    "linux-x86_64"
 } else {
     "unsupported"
 };
@@ -104,10 +104,7 @@ fn verify_for(data: &[u8], target: &str, public: &str) -> Result<AppRelease> {
     let v = Version::parse(&r.version)?;
     ensure!(
         r.target == target
-            && matches!(
-                target,
-                "windows-x86_64" | "darwin-aarch64" | "darwin-x86_64"
-            ),
+            && matches!(target, "windows-x86_64" | "darwin-aarch64" | "linux-x86_64"),
         "Wrong app platform"
     );
     ensure!(
@@ -141,10 +138,7 @@ fn verify_for(data: &[u8], target: &str, public: &str) -> Result<AppRelease> {
 
 pub fn latest(target: &str) -> Result<Option<Candidate>> {
     ensure!(
-        matches!(
-            target,
-            "windows-x86_64" | "darwin-aarch64" | "darwin-x86_64"
-        ),
+        matches!(target, "windows-x86_64" | "darwin-aarch64" | "linux-x86_64"),
         "Unsupported platform"
     );
     let res = github()?
@@ -184,6 +178,16 @@ mod tests {
         let raw = serde_json::to_vec(&env)?;
         assert_eq!(verify_for(&raw, target, &public)?, r);
         assert!(verify_for(&raw, "darwin-aarch64", &public).is_err());
+        assert!(verify_for(&raw, "linux-x86_64", &public).is_err());
+        let mut linux = r.clone();
+        linux.target = "linux-x86_64".into();
+        let body = serde_json::to_string(&linux)?;
+        let signed = serde_json::to_vec(&Envelope {
+            signature: STANDARD.encode(k.sign(body.as_bytes()).to_bytes()),
+            payload: body,
+        })?;
+        assert_eq!(verify_for(&signed, "linux-x86_64", &public)?, linux);
+        assert!(verify_for(&signed, "windows-x86_64", &public).is_err());
         assert!(verify(&raw, target).is_err());
         assert_ne!(PUBLIC.trim(), include_str!("../release.pub").trim());
         env.payload.push(' ');

@@ -51,6 +51,8 @@ impl App {
         self.receive_app(fetch())
     }
     fn install_app(&mut self, handle: &tauri::AppHandle) -> Result<()> {
+        #[cfg(not(target_os = "macos"))]
+        let _ = handle;
         ensure!(!self.updates.exiting, "Restart in progress");
 
         let c = self
@@ -63,6 +65,9 @@ impl App {
             release == c.release && release.newer_than(CURRENT)?,
             "Invalid application update"
         );
+        // A read-only launch must not consume the automatic installation attempt.
+        #[cfg(target_os = "macos")]
+        mac_update::preflight()?;
         let bytes = release.download()?;
         let envelope = c.envelope.clone();
         // Persist before handing off so a restored version never loops on a bad build.
@@ -70,11 +75,11 @@ impl App {
             app_attempt: Some(release.version.clone()),
             ..self.config.clone()
         })?;
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         portable::start(&bytes, &envelope)?;
         #[cfg(target_os = "macos")]
         mac_update::start(handle, &release, &bytes, &envelope)?;
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
         bail!("Unsupported platform");
         self.updates.exiting = true;
         handle.exit(0);

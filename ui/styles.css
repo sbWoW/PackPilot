@@ -1648,9 +1648,32 @@ html:not([data-view="activation"], [data-view="overview"]) #appUpdateBanner {
   overflow-wrap: anywhere;
 }
 
+/* Let the overview grow for long translations, but reserve space for both lower cards. */
+#overviewView:has(#diagnosticsPanel:not([hidden])) > .hero-panel {
+  height: auto;
+  min-height: clamp(245px, calc(100vh - 500px), 355px);
+  padding-block: 16px;
+}
+#overviewView:has(#diagnosticsPanel:not([hidden])) .lower-grid {
+  margin-top: 14px;
+}
+@media (max-height: 820px) {
+  html[data-view="overview"] .content-wrap {
+    padding-block: 16px;
+  }
+  #overviewView :is(.version-stack, .hero-actions) {
+    margin-top: 13px;
+  }
+  #overviewView :is(.activity-panel, .modules-panel) {
+    padding-block: 15px;
+  }
+  #overviewView .note-item {
+    padding-block: 9px;
+  }
+}
 .diagnostics-panel {
   margin-block: 14px;
-  padding: 18px 20px;
+  padding: 14px 20px;
 }
 
 .diagnostics-panel.is-warning {
@@ -1658,6 +1681,7 @@ html:not([data-view="activation"], [data-view="overview"]) #appUpdateBanner {
 }
 
 .diagnostics-panel .section-heading {
+  margin-bottom: 4px;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
@@ -1679,6 +1703,8 @@ html:not([data-view="activation"], [data-view="overview"]) #appUpdateBanner {
 }
 
 .report-list {
+  max-height: 28vh;
+  overflow: auto;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;

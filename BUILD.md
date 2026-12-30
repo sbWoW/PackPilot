@@ -12,7 +12,7 @@ Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Acti
 | ------------------- | ---------------- | ---------------------------- |
 | Windows x64         | `windows-2025`   | `PackPilot-Windows-x64.zip`  |
 | macOS Apple Silicon | `macos-15`       | `PackPilot-macOS-arm64.zip`  |
-| macOS Intel         | `macos-15-intel` | `PackPilot-macOS-x86_64.zip` |
+| Linux x64           | `ubuntu-24.04`   | `PackPilot-Linux-x64.zip`     |
 
 Die ZIPs und SHA-256-Prüfsummen stehen im jeweiligen Workflow-Lauf unter **Artifacts**. Die Artefakte enthalten die App. Build und Tests brauchen weder Signierschlüssel noch Zugangsdaten zu einer Paketquelle.
 
@@ -28,7 +28,16 @@ Auf einem Windows-x64-System erzeugt `npm run windows:portable` ein ZIP in `out/
 
 Für den lokalen Windows-Build auf einem Mac benötigt derselbe Befehl eine Rust-Toolchain mit dem Ziel `x86_64-pc-windows-gnullvm`, LLVM-MinGW mit `x86_64-w64-mingw32-clang` im Suchpfad und bsdtar als `tar`. Mit `cargo test --locked --bin packpilot --features custom-protocol portable::tests::real_windows_package -- --ignored --exact` lässt sich das erzeugte Archiv auf dem Build-Rechner durch den Update-Entpacker prüfen.
 
-Auf einem Mac erzeugen die folgenden Befehle das ZIP für die Architektur des lokalen Systems. Es enthält `PackPilot.app` mit einer Ad-hoc-Codesignatur. Eine Developer-ID-Signatur und Apple-Notarisierung sind im Standardworkflow nicht eingerichtet.
+Unter Linux x64 erzeugt `npm run linux:portable` ein ZIP mit `PackPilot`, `LICENSE.txt` und `START.txt`. Die dynamischen Systembibliotheken stammen aus Ubuntu 24.04. Die Build-Abhängigkeiten stehen im Schritt „Install Linux desktop dependencies“ des [Workflows](.github/workflows/build.yml). Zur Laufzeit werden GTK 3, WebKitGTK 4.1, OpenSSL, D-Bus und ein Secret Service benötigt. Der Client prüft den Schlüsselbund vor dem Einlösen einer Einladung.
+
+Der erste Test prüft das echte ZIP im Update-Entpacker. Der zweite startet die gepackte App in einer eigenen D-Bus-Sitzung mit virtuellem Bildschirm und prüft das Startsignal und den Schlüsselbund. Führe ihn in einer isolierten Linux-Testumgebung aus.
+
+```sh
+cargo test --locked --bin packpilot --features custom-protocol portable::tests::real_linux_package -- --ignored --exact
+xvfb-run -a dbus-run-session -- bash scripts/linux-smoke.sh
+```
+
+Auf einem Mac mit Apple Silicon erzeugen die folgenden Befehle das ZIP für arm64. Es enthält `PackPilot.app` mit einer Ad-hoc-Codesignatur. Eine Developer-ID-Signatur und Apple-Notarisierung sind im Standardworkflow nicht eingerichtet.
 
 ```sh
 npm run build -- -- --locked
@@ -58,8 +67,8 @@ Die öffentlichen Schlüssel `app-release.pub` und `tauri-app.pub` sind Bestandt
 3. Den Workflow **Release PackPilot** öffnen und den Veröffentlichungsjob der Umgebung `app-release` nach Prüfung freigeben. Er verwendet die drei geprüften App-Builds des Tags und veröffentlicht erst nach erfolgreicher Signaturprüfung und vollständigem Upload.
 4. Die erste Installation erfolgt über das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases/latest). Für automatische App-Updates muss die Release-Seite ohne Anmeldung erreichbar sein.
 
-Der Release-Job signiert pro Plattform ein Manifest mit Version, Größe und SHA-256-Prüfsumme. Beim macOS-Update ist zusätzlich das `PackPilot.app.tar.gz` mit einer versionsgebundenen Tauri-Signatur versehen. Windows verwendet das portable ZIP.
+Der Release-Job signiert pro Plattform ein Manifest mit Version, Größe und SHA-256-Prüfsumme. Beim macOS-Update ist zusätzlich das `PackPilot.app.tar.gz` mit einer versionsgebundenen Tauri-Signatur versehen. Windows und Linux verwenden jeweils das portable ZIP.
 
-Der Client liest das Manifest unter `releases/latest/download/<ziel>.json` und lädt das Update unter `releases/download/v<version>/<ziel>-<sha256>`. Die Ziele sind `windows-x86_64`, `darwin-aarch64` und `darwin-x86_64`. Die Namen dieser Release-Dateien einschließlich der fehlenden Dateiendung der Updatearchive sind Teil des Client-Protokolls.
+Der Client liest das Manifest unter `releases/latest/download/<ziel>.json` und lädt das Update unter `releases/download/v<version>/<ziel>-<sha256>`. Die Ziele sind `windows-x86_64`, `darwin-aarch64` und `linux-x86_64`. Die Namen dieser Release-Dateien einschließlich der fehlenden Dateiendung der Updatearchive sind Teil des Client-Protokolls.
 
 Falls ein Upload fehlschlägt, kann GitHub einen Release-Entwurf behalten. Den Entwurf und seine Assets vor einem erneuten Lauf prüfen. Beim erneuten Start nach Bereinigung des unvollständigen Entwurfs erzeugt der Workflow einen vollständigen Release-Satz.

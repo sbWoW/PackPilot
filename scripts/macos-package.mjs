@@ -22,7 +22,7 @@ const binary = join(bundle, "Contents", "MacOS", "packpilot");
 const arch = execFileSync("lipo", ["-archs", binary], {
   encoding: "utf8",
 }).trim();
-const expected = process.arch === "arm64" ? "arm64" : "x86_64";
+const expected = "arm64";
 if (arch !== expected) throw Error("Unexpected macOS architecture: " + arch);
 const bundleVersion = execFileSync(
   "plutil",
@@ -49,7 +49,7 @@ if (
 run("codesign", ["--verify", "--strict", bundle]);
 
 mkdirSync(out, { recursive: true });
-const targetName = arch === "arm64" ? "darwin-aarch64" : "darwin-x86_64";
+const targetName = "darwin-aarch64";
 const zip = join(out, targets[targetName]);
 run("ditto", ["-c", "-k", "--keepParent", bundle, zip]);
 run("unzip", ["-tq", zip]);

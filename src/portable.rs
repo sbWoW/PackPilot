@@ -1,6 +1,6 @@
 //! The staged copy runs before Tauri's single-instance check. Both processes
 //! derive the installation directory from their own executable, never argv.
-#![cfg_attr(not(windows), allow(dead_code))]
+#![cfg_attr(target_os = "macos", allow(dead_code))]
 
 use anyhow::{bail, ensure, Context, Result};
 use semver::Version;
@@ -14,9 +14,16 @@ use std::{
     time::{Duration, Instant},
 };
 
-const EXE: &str = "PackPilot.exe";
+const LINUX: bool = cfg!(target_os = "linux");
+const EXE: &str = if LINUX { "PackPilot" } else { "PackPilot.exe" };
 const DLL: &str = "WebView2Loader.dll";
-const HELPER: &str = "apply.exe";
+const HELPER: &str = if LINUX { "apply" } else { "apply.exe" };
+const BINARIES: &[&str] = if LINUX { &[EXE] } else { &[EXE, DLL] };
+const FILES: &[&str] = if LINUX {
+    &[EXE, "START.txt", "LICENSE.txt"]
+} else {
+    &[EXE, DLL, "START.txt", "LICENSE.txt"]
+};
 const APPLY: &str = "--packpilot-apply";
 const CHECK: &str = "--packpilot-check-start";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -53,7 +60,9 @@ fn layout(exe: &Path, name: &str) -> Result<PathBuf> {
     let dir = exe.parent().context("Missing portable directory")?;
     plain(dir, true)?;
     plain(exe, false)?;
-    plain(&dir.join(DLL), false)?;
+    if !LINUX {
+        plain(&dir.join(DLL), false)?;
+    }
     Ok(dir.to_owned())
 }
 
@@ -68,12 +77,17 @@ fn read(path: &Path, limit: u64) -> Result<Vec<u8>> {
 fn create(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut f = File::create_new(path)?;
     f.write_all(bytes)?;
+    #[cfg(target_os = "linux")]
+    if path.file_name().is_some_and(|s| s == EXE || s == HELPER) {
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(fs::Permissions::from_mode(0o700))?;
+    }
     f.sync_all()?;
     Ok(())
 }
 
 fn verify(bytes: &[u8], envelope: &[u8]) -> Result<String> {
-    let release = packpilot::app_release::verify(envelope, "windows-x86_64")?;
+    let release = packpilot::app_release::verify(envelope, packpilot::app_release::TARGET)?;
     ensure!(
         Version::parse(&release.version)?
             .cmp_precedence(&Version::parse(VERSION)?)
@@ -89,15 +103,18 @@ fn extract(bytes: &[u8], next: &Path) -> Result<Vec<(&'static str, String)>> {
     // Check the classic directory count too: ZipArchive collapses duplicate names.
     let end = bytes.last_chunk::<22>().context("Truncated ZIP")?;
     ensure!(
-        end[..12] == *b"PK\x05\x06\0\0\0\0\x04\0\x04\0" && end[20..] == [0, 0],
-        "Expected four portable ZIP entries"
+        end[..8] == *b"PK\x05\x06\0\0\0\0"
+            && end[8..10] == (FILES.len() as u16).to_le_bytes()
+            && end[10..12] == end[8..10]
+            && end[20..] == [0, 0],
+        "Unexpected portable ZIP entry count"
     );
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
     ensure!(
-        zip.len() == 4 && zip.offset() == 0 && !zip.has_overlapping_files()?,
+        zip.len() == FILES.len() && zip.offset() == 0 && !zip.has_overlapping_files()?,
         "Invalid portable ZIP"
     );
-    for name in [EXE, DLL, "START.txt", "LICENSE.txt"] {
+    for &name in FILES {
         let entry = zip.by_name(name)?;
         let size = entry.size();
         ensure!(
@@ -110,7 +127,7 @@ fn extract(bytes: &[u8], next: &Path) -> Result<Vec<(&'static str, String)>> {
                 && (1..=LIMIT).contains(&size),
             "Invalid portable file {name}"
         );
-        if name == EXE || name == DLL {
+        if BINARIES.contains(&name) {
             let mut data = Vec::new();
             entry.take(size + 1).read_to_end(&mut data)?;
             ensure!(data.len() as u64 == size, "Invalid ZIP size");
@@ -148,7 +165,15 @@ pub fn start(bytes: &[u8], envelope: &[u8]) -> Result<()> {
     let version = verify(bytes, envelope)?;
     let root = layout(&env::current_exe()?, EXE)?;
     let stage = stage_path(&root, &version);
-    fs::create_dir(&stage).with_context(|| {
+    let builder = fs::DirBuilder::new();
+    #[cfg(target_os = "linux")]
+    let builder = {
+        use std::os::unix::fs::DirBuilderExt;
+        let mut builder = builder;
+        builder.mode(0o700);
+        builder
+    };
+    builder.create(&stage).with_context(|| {
         format!(
             "Cannot create {}. Check write access or rename the previous attempt to retry.",
             stage.display()
@@ -158,7 +183,9 @@ pub fn start(bytes: &[u8], envelope: &[u8]) -> Result<()> {
     guard.try_lock()?;
     create(&stage.join("release.json"), envelope)?;
     create(&stage.join("package.zip"), bytes)?;
-    create(&stage.join(DLL), &read(&root.join(DLL), LIMIT)?)?;
+    if !LINUX {
+        create(&stage.join(DLL), &read(&root.join(DLL), LIMIT)?)?;
+    }
     let helper = stage.join(HELPER);
     create(&helper, &read(&root.join(EXE), LIMIT)?)?;
     let mut child = Command::new(helper)
@@ -212,12 +239,16 @@ fn swap(root: &Path, stage: &Path, launch: impl FnOnce() -> Result<()>) -> Resul
     let next = stage.join("next");
     plain(&before, true)?;
     plain(&next, true)?;
-    let moves = [
-        (root.join(EXE), before.join(EXE)),
-        (root.join(DLL), before.join(DLL)),
-        (next.join(DLL), root.join(DLL)),
-        (next.join(EXE), root.join(EXE)),
-    ];
+    let moves: Vec<_> = BINARIES
+        .iter()
+        .map(|name| (root.join(name), before.join(name)))
+        .chain(
+            BINARIES
+                .iter()
+                .rev()
+                .map(|name| (next.join(name), root.join(name))),
+        )
+        .collect();
     let mut done = 0;
     let result = moves
         .iter()
@@ -238,7 +269,8 @@ fn swap(root: &Path, stage: &Path, launch: impl FnOnce() -> Result<()>) -> Resul
 fn same_install(root: &Path, stage: &Path) -> Result<()> {
     plain(root, true)?;
     plain(stage, true)?;
-    for (name, copy) in [(EXE, HELPER), (DLL, DLL)] {
+    for &name in BINARIES {
+        let copy = if name == EXE { HELPER } else { name };
         ensure!(
             read(&root.join(name), LIMIT)? == read(&stage.join(copy), LIMIT)?,
             "Portable installation changed"
@@ -340,7 +372,7 @@ mod tests {
         fs::create_dir(&stage)?;
         fs::create_dir(stage.join("before"))?;
         fs::create_dir(stage.join("next"))?;
-        for name in [EXE, DLL, "START.txt", "LICENSE.txt", "latest.json"] {
+        for name in FILES.iter().copied().chain(["latest.json"]) {
             create(&root.join(name), format!("old {name}").as_bytes())?;
         }
         Ok(stage)
@@ -351,11 +383,11 @@ mod tests {
         let temp = tempfile::tempdir()?;
         let root = temp.path();
         let stage = fixture(root)?;
-        let bytes = package(&[EXE, DLL, "LICENSE.txt", "START.txt"])?;
+        let bytes = package(FILES)?;
         let expected = extract(&bytes, &stage.join("next"))?;
-        assert_eq!(expected.len(), 2);
+        assert_eq!(expected.len(), BINARIES.len());
         swap(root, &stage, || Ok(()))?;
-        for name in [EXE, DLL] {
+        for &name in BINARIES {
             assert_eq!(fs::read_to_string(root.join(name))?, format!("new {name}"));
             assert_eq!(
                 fs::read_to_string(stage.join("before").join(name))?,
@@ -387,7 +419,7 @@ mod tests {
             })
             .is_err());
             assert_eq!(launched, complete);
-            for name in [EXE, DLL] {
+            for &name in BINARIES {
                 assert_eq!(fs::read_to_string(root.join(name))?, format!("old {name}"));
             }
             assert_eq!(fs::read(next.join(DLL))?, b"new loader");
@@ -426,18 +458,41 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(not(target_os = "linux"))]
     #[test]
     #[ignore = "Needs the built Windows portable ZIP"]
     fn real_windows_package() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let bytes = fs::read("out/PackPilot-Windows-x64.zip")?;
         let expected = extract(&bytes, temp.path())?;
-        assert_eq!(expected.len(), 2);
+        assert_eq!(expected.len(), BINARIES.len());
         for (file, hash) in expected {
             let bin = fs::read(temp.path().join(file))?;
             assert!(bin.starts_with(b"MZ"));
             assert_eq!(hash, packpilot::digest(&bin));
         }
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "Needs the built Linux portable ZIP"]
+    fn real_linux_package() -> Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir()?;
+        let bytes = fs::read("out/PackPilot-Linux-x64.zip")?;
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes))?;
+        assert_ne!(zip.by_name(EXE)?.unix_mode().unwrap_or_default() & 0o100, 0);
+        let expected = extract(&bytes, temp.path())?;
+        let exe = temp.path().join(EXE);
+        let bin = fs::read(&exe)?;
+        assert!(bin.starts_with(b"\x7fELF\x02\x01"));
+        assert_eq!(&bin[18..20], &[62, 0]);
+        assert_eq!(expected, vec![(EXE, packpilot::digest(&bin))]);
+        assert_eq!(exe.metadata()?.permissions().mode() & 0o777, 0o700);
+        let helper = temp.path().join(HELPER);
+        create(&helper, &bin)?;
+        assert_eq!(helper.metadata()?.permissions().mode() & 0o777, 0o700);
         Ok(())
     }
 

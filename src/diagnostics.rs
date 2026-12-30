@@ -127,7 +127,7 @@ impl App {
         let target = self.target()?;
         let info = self.diagnostics()?;
         let profile = &self.release()?.profile;
-        game::closed(profile)?;
+        game::allow_install(profile)?;
         if !sb_addon_core::diagnostics_pending(&target)
             && sb_addon_core::inspect_diagnostics(&info.spec, &target)?.as_deref()
                 == Some(&info.version)
@@ -135,18 +135,20 @@ impl App {
             return Ok(());
         }
         let api = self.api()?;
-        let bytes = download_diagnostics(api, &entry(api)?.get_password()?, info)?;
+        let bytes = self
+            .device
+            .request(api, |token| download_diagnostics(api, token, info))?;
         let mut file = tempfile::NamedTempFile::new()?;
         file.write_all(&bytes)?;
         file.flush()?;
-        game::closed(profile)?;
+        game::allow_install(profile)?;
         ensure!(target == self.target()?, "Game directory changed");
         sb_addon_core::install_diagnostics_guarded(
             &info.spec,
             &target,
             file.path(),
             &info.version,
-            || game::closed(profile),
+            || game::allow_install(profile),
         )
     }
 
@@ -169,7 +171,9 @@ impl App {
             bail!("Saved report changed");
         }
         let api = self.api()?;
-        let receipt = reports::send(api, &entry(api)?.get_password()?, preview)?;
+        let receipt = self
+            .device
+            .request(api, |token| reports::send(api, token, preview))?;
         let confirmed = reports::Ack {
             receipt,
             scope: preview.scope.clone(),

@@ -8,6 +8,7 @@
     "build": "tauri build --bundles app",
     "dev": "tauri dev",
     "test": "node --test tests/ui.test.mjs",
+    "linux:portable": "node scripts/linux-portable.mjs",
     "windows:portable": "node scripts/windows-portable.mjs"
   },
   "devDependencies": {

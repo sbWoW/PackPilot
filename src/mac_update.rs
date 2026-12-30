@@ -32,6 +32,24 @@ fn root() -> Result<PathBuf> {
     );
     Ok(dir.into())
 }
+fn check_location(dir: &Path) -> Result<()> {
+    ensure!(
+        !dir.iter().any(|part| part == "AppTranslocation"),
+        "Mac app translocated"
+    );
+    let path = CString::new(dir.as_os_str().as_bytes())?;
+    // SAFETY: path owns a valid NUL-terminated string for the duration of access.
+    ensure!(
+        unsafe { libc::access(path.as_ptr(), libc::W_OK) } == 0,
+        "Mac app folder not writable"
+    );
+    Ok(())
+}
+
+pub fn preflight() -> Result<()> {
+    check_location(&root()?)
+}
+
 fn work(dir: &Path, version: &str) -> PathBuf {
     dir.join(format!(".packpilot-mac-{version}"))
 }
@@ -89,6 +107,7 @@ pub fn start(
     );
     r.checked(bytes)?;
     let dir = root()?;
+    check_location(&dir)?;
     let stage = work(&dir, &r.version);
     let next = stage.join(BUNDLE);
     let live = dir.join(BUNDLE);
@@ -187,6 +206,23 @@ pub fn acknowledge() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn update_location_explains_translocation_before_writing() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        check_location(dir.path())?;
+        let location = dir
+            .path()
+            .join("AppTranslocation")
+            .join("example")
+            .join("d");
+        assert_eq!(
+            check_location(&location).unwrap_err().to_string(),
+            "Mac app translocated"
+        );
+        assert!(!location.exists());
+        Ok(())
+    }
+
     #[test]
     fn bundle_exchange_and_rollback() -> Result<()> {
         let d = tempfile::tempdir()?;

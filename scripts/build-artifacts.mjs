@@ -11,7 +11,7 @@ export const stableVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 export const targets = {
   "windows-x86_64": "PackPilot-Windows-x64.zip",
   "darwin-aarch64": "PackPilot-macOS-arm64.zip",
-  "darwin-x86_64": "PackPilot-macOS-x86_64.zip",
+  "linux-x86_64": "PackPilot-Linux-x64.zip",
 };
 
 export function appVersion() {
