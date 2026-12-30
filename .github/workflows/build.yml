@@ -88,7 +88,9 @@ jobs:
         run: cargo test --release --locked --bin packpilot --features custom-protocol ${{ matrix.cargo_args }} portable::tests::real_windows_package -- --ignored --exact
       - name: Build macOS application
         if: runner.os == 'macOS'
-        run: npm run build -- -- --locked
+        run: |
+          cargo build --release --locked --features custom-protocol --bin packpilot
+          npm run tauri -- bundle --bundles app --features custom-protocol
       - name: Build macOS ZIP
         if: runner.os == 'macOS'
         run: node scripts/macos-package.mjs
