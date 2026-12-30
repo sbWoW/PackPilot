@@ -153,7 +153,7 @@
       diagnosticsPending: "Die Installation des Fehler-Addons wurde unterbrochen.",
       diagnosticsUnreadable: "Das Fehler-Addon konnte nicht geprüft werden.",
       diagnosticsReload: "Gib nach der Installation im Spiel /reload ein.",
-      diagnosticsInstalled: "Fehler-Addon installiert",
+      diagnosticsCurrent: "Fehler-Addon aktuell",
       diagnosticsHelp:
         "Aktiviere das Addon im Spiel und gib /reload ein. Mit einem weiteren /reload speicherst du neue Fehlerberichte.",
       reportEmpty: "Keine lokalen Fehlerberichte gefunden.",
@@ -338,7 +338,7 @@
       diagnosticsPending: "The error reporting addon installation was interrupted.",
       diagnosticsUnreadable: "The error reporting addon could not be verified.",
       diagnosticsReload: "Run /reload in the game after installation.",
-      diagnosticsInstalled: "Error reporting addon installed",
+      diagnosticsCurrent: "Error reporting addon up to date",
       diagnosticsHelp:
         "Enable the addon in the game and run /reload. Run /reload again to save new reports.",
       reportEmpty: "No local error reports found.",
@@ -721,8 +721,16 @@
   }
   const publicIcon = "./icon.png";
 
+  // Both installed versions come from their own TOCs. The signed release
+  // supplies a single target version for the package and its optional addon.
+  function versionMode(installed, available) {
+    if (!available) return "retry";
+    if (!installed) return "first";
+    return installed === available ? "current" : "update";
+  }
+
   let lastReports;
-  function renderDiagnostics() {
+  function renderDiagnostics(available) {
     const info = state.profile && state.diagnostics;
     $("diagnosticsPanel").hidden = !info;
     const modal = $("reportModal");
@@ -730,22 +738,30 @@
     if (!info) return;
     const install = $("diagnosticsInstall");
     const installed = info.status === "installed";
-    const update = installed && info.installed !== info.version;
-    const needsInstall = ["missing", "pending"].includes(info.status) || update;
+    const verified = Boolean(available && info.version === available);
+    const mode = verified ? versionMode(info.installed, available) : "retry";
+    const current = installed && mode === "current";
+    const update = installed && mode === "update";
+    const needsInstall =
+      update || (verified && ["missing", "pending"].includes(info.status));
     $("diagnosticsPanel").classList.toggle("is-warning", info.status === "missing");
-    install.hidden = !needsInstall;
-    install.disabled = false;
+    install.hidden = !installed && !needsInstall;
+    install.disabled = !needsInstall;
     install.textContent = t(
-      update
-        ? "diagnosticsUpdate"
-        : info.status === "pending"
-          ? "diagnosticsRepair"
-          : "diagnosticsInstall",
+      current
+        ? "diagnosticsCurrent"
+        : installed
+          ? "diagnosticsUpdate"
+          : info.status === "pending"
+            ? "diagnosticsRepair"
+            : "diagnosticsInstall",
     );
     setText(
       "diagnosticsStatus",
       installed
-        ? `${t("diagnosticsInstalled")} · ${info.installed}`
+        ? current || update
+          ? `${t("installed")} · ${info.installed}  |  ${t("available")} · ${available}`
+          : t("diagnosticsUnreadable")
         : t({
             folder: "diagnosticsFolder",
             missing: "diagnosticsMissing",
@@ -897,13 +913,7 @@
       ? "recover"
       : !path
         ? "choose"
-        : !latest
-          ? "retry"
-          : available !== installed
-            ? installed
-              ? "update"
-              : "first"
-            : "current";
+        : versionMode(installed, available);
     const [title, action, icon, label] = {
       recover: ["repair", "recover", "rotate-ccw", "repair"],
       choose: ["chooseFolder", "choose", "folder-open", "chooseFolder"],
@@ -1003,7 +1013,7 @@
     renderNotes("fullNotesList");
     renderModuleGrid();
     showAddons();
-    renderDiagnostics();
+    renderDiagnostics(available);
     renderAppUpdate();
   }
 

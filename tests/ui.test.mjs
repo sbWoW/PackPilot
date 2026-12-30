@@ -630,6 +630,7 @@ test("optional reporting uses a separate install and sends only the selected pre
         notes: ["One example change", "Another change to the interface", "Third change"],
       });
       window.fixture.installed = window.fixture.latest.version;
+      window.fixture.diagnostics.version = window.fixture.latest.version;
     });
     await page.locator("#refreshButton").click();
     await page.waitForFunction(() => document.getElementById("installedVersion").textContent === "master 1234abcd");
@@ -643,7 +644,34 @@ test("optional reporting uses a separate install and sends only the selected pre
     }
     await page.setViewportSize({ width: 800, height: 580 });
     await install.click();
-    assert.match(await panel.innerText(), /Fehler-Addon installiert/);
+    const status = panel.locator("#diagnosticsStatus");
+    const checkCurrent = async () => {
+      await page.waitForFunction(() => document.getElementById("diagnosticsInstall").disabled);
+      assert.equal(await install.isVisible(), true);
+      assert.equal(await install.isDisabled(), true);
+      assert.match(await install.innerText(), /Fehler-Addon aktuell/);
+      assert.ok(await install.evaluate((button) => Number(getComputedStyle(button).opacity) < 1));
+    };
+    await checkCurrent();
+    assert.match(await status.innerText(), /Installiert.*master 1234abcd.*Verfügbar.*master 1234abcd/);
+    await install.evaluate((button) => button.click());
+    assert.equal(await page.evaluate(() => window.calls.filter(([action]) => action === "diagnosticsInstall").length), 1);
+    // Missing or inconsistent version data must never offer an update.
+    await page.evaluate(() => { window.fixture.diagnostics.version = null; });
+    await page.locator("#refreshButton").click();
+    await page.waitForFunction(() => document.getElementById("diagnosticsStatus").textContent.includes("nicht geprüft"));
+    assert.equal(await install.isDisabled(), true);
+    // The main package can already be current while the optional addon is behind.
+    await page.evaluate(() => {
+      window.fixture.diagnostics.version = window.fixture.latest.version;
+      window.fixture.diagnostics.installed = "master 5678efab";
+    });
+    await page.locator("#refreshButton").click();
+    await page.waitForFunction(() => !document.getElementById("diagnosticsInstall").disabled);
+    assert.match(await install.innerText(), /Fehler-Addon aktualisieren/);
+    assert.match(await status.innerText(), /Installiert.*master 5678efab.*Verfügbar.*master 1234abcd/);
+    await install.click();
+    await checkCurrent();
     const list = page.locator("#reportList");
     assert.equal(await list.locator("b").count(), 0);
     const review = list.locator("li").filter({ hasText: "Example error" }).getByRole("button");
@@ -677,6 +705,7 @@ test("optional reporting uses a separate install and sends only the selected pre
     await modal.waitFor({ state: "hidden" });
     assert.match(await panel.locator("#reportReceipt").innerText(), /Bericht hochgeladen/);
     assert.match(await panel.locator("#reportCleanup").innerText(), /nach Spielende/);
+    await checkCurrent();
     assert.match(await list.innerText(), /Other error/);
     assert.doesNotMatch(await list.innerText(), /Example error/);
     assert.deepEqual(
@@ -686,7 +715,9 @@ test("optional reporting uses a separate install and sends only the selected pre
     await page.locator('.sidebar [data-view-target="settings"]').click();
     await page.locator('[data-language="en"]').click();
     await page.locator('.sidebar [data-view-target="overview"]').click();
-    assert.match(await panel.innerText(), /Error reporting addon installed/);
+    assert.match(await status.innerText(), /Installed.*master 1234abcd.*Available.*master 1234abcd/);
+    assert.equal(await install.isDisabled(), true);
+    assert.match(await install.innerText(), /up to date/);
     await list.getByRole("button", { name: "Review report" }).click();
     assert.match(await page.getByRole("dialog").innerText(), /30 days/);
     await page.keyboard.press("Escape");
