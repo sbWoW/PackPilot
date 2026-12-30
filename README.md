@@ -12,6 +12,8 @@ PackPilot installiert signierte Addon-Pakete unter Windows x64, macOS auf Apple 
 
 ## Hinweise zum Start
 
+**Windows** · Wenn noch kein Spielordner ausgewählt ist, sucht PackPilot bei WoW zuerst in der Windows-Registry und danach in den üblichen Installationsordnern. Es berücksichtigt nur vorhandene Addon-Ordner der im Paket angegebenen Spielversion. Bei mehreren passenden Registry-Treffern für unterschiedliche Installationen wählst du den Ordner selbst.
+
 **macOS** · Verschiebe die entpackte App im Finder aus „Downloads“ in deinen eigenen Programme-Ordner, bevor du sie öffnest. Bei einem schreibgeschützten Start die App zuerst beenden, dann im Finder verschieben und dort erneut öffnen. Unter **Einstellungen** kannst du das Update mit **Nach Updates suchen** und **Jetzt aktualisieren** wiederholen.
 
 **Linux x64** · Das ZIP ist für Ubuntu 24.04 mit GTK 3, WebKitGTK 4.1 und einem entsperrten Secret Service wie GNOME Keyring gebaut. Entpacke es mit `unzip`, damit das Ausführungsrecht erhalten bleibt. Bei Wine oder Proton wählst du den Spielordner in der jeweiligen Umgebung manuell aus. Linux ist erstmals im Build nach v0.1.2 enthalten.

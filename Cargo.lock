@@ -2766,6 +2766,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tempfile",
+ "winreg",
  "zeroize",
  "zip 6.0.0",
 ]
