@@ -13,12 +13,13 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'sbWoW/PackPilot' && !github.event.deleted
+    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public' && !github.event.deleted
     uses: ./.github/workflows/build.yml
     with:
       release: true
 
   publish:
+    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public' && !github.event.deleted
     name: Sign and publish
     needs: build
     runs-on: ubuntu-24.04

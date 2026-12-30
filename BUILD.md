@@ -2,6 +2,10 @@
 
 ## Testen und bauen
 
+**GitHub Actions läuft ausschließlich im öffentlichen Repository `sbWoW/PackPilot`.** Alle Jobs prüfen den Repository-Namen und die Sichtbarkeit aus dem Ereignis. Solange das Repository privat ist oder die Sichtbarkeit fehlt, werden Tests, Builds und Veröffentlichungen übersprungen. Das gilt auch für manuelle Starts. In dieser Phase lokal bauen und testen.
+
+Nach der öffentlichen Freigabe den ersten Lauf unter **Actions → Build PackPilot → Run workflow** auf `main` starten. Die Workflows verwenden [GitHubs Standard-Runner](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
 Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Actions** manuell gestartet werden. Er verwendet Node.js 24 und die beiden Lockfiles. Die Browser- und Rust-Basistests laufen mit lokalen Testdaten auf Ubuntu. Die Desktop-Builds und nativen Rust-Tests laufen auf den jeweiligen Zielplattformen. Unter Windows prüft zusätzlich ein Test das erzeugte portable ZIP.
 
 | Plattform           | GitHub-Runner    | ZIP                          |
@@ -10,7 +14,7 @@ Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Acti
 | macOS Apple Silicon | `macos-15`       | `PackPilot-macOS-arm64.zip`  |
 | macOS Intel         | `macos-15-intel` | `PackPilot-macOS-x86_64.zip` |
 
-Die ZIPs und SHA-256-Prüfsummen stehen im jeweiligen Workflow-Lauf unter **Artifacts**. Im privaten Repository haben angemeldete Personen mit Repository-Zugriff Zugriff auf diese Downloads. Die Artefakte enthalten die App. Build und Tests brauchen weder Signierschlüssel noch Zugangsdaten zu einer Paketquelle.
+Die ZIPs und SHA-256-Prüfsummen stehen im jeweiligen Workflow-Lauf unter **Artifacts**. Die Artefakte enthalten die App. Build und Tests brauchen weder Signierschlüssel noch Zugangsdaten zu einer Paketquelle.
 
 Für lokale Tests und Builds Node.js 24, eine aktuelle stabile Rust-Toolchain und Chrome installieren. Für einen Desktop-Build zusätzlich die Voraussetzungen der jeweiligen Plattform einrichten. Unter Windows gehören dazu die MSVC-Toolchain, die Visual Studio C++ Build Tools, ein Windows SDK und Microsoft Edge WebView2. Unter macOS werden die Xcode Command Line Tools benötigt. [Tauri-Systemvoraussetzungen](https://v2.tauri.app/start/prerequisites/)
 
@@ -35,7 +39,7 @@ node scripts/macos-package.mjs
 
 Unter **Settings → Environments** im Repository `sbWoW/PackPilot` eine Umgebung namens `app-release` anlegen. Unter **Deployment branches and tags** die Option **Selected branches and tags** auswählen und genau die Tag-Regel `v*` hinzufügen. Mit **Required reviewers** die Veröffentlichung bestätigen lassen und das Umgehen der Schutzregeln für Administratoren deaktivieren. Die Berechtigung zum Erstellen und Ändern von `v*`-Tags im Repository auf die Release-Verantwortlichen beschränken.
 
-Private Repositories brauchen mindestens GitHub Pro, Team oder Enterprise für Umgebungen und deren Tag-Regeln. In privaten Repositories stehen **Required reviewers** nur mit Enterprise zur Verfügung. Die privaten Build-Artefakte sind unabhängig davon nutzbar. Die Signierschlüssel erst hinter den eingerichteten Schutzregeln hinterlegen. [GitHub-Dokumentation zu Umgebungen](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+Die Signierschlüssel erst hinter den eingerichteten Schutzregeln hinterlegen. [GitHub-Dokumentation zu Umgebungen](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
 
 In `app-release` diese **Environment secrets** hinterlegen und die privaten Schlüssel außerhalb des Repositorys gesichert aufbewahren.
 
@@ -52,7 +56,7 @@ Die öffentlichen Schlüssel `app-release.pub` und `tauri-app.pub` sind Bestandt
 1. Die Version in `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, `package.json` und `package-lock.json` abgleichen. Sie muss neuer als alle veröffentlichten stabilen Versionen sein. Den Commit auf dem Standardbranch mit einem erfolgreichen Build prüfen.
 2. Den zugehörigen Versionstag anlegen und pushen. Für die erste Version ist das `v0.1.0`.
 3. Den Workflow **Release PackPilot** öffnen und den Veröffentlichungsjob der Umgebung `app-release` nach Prüfung freigeben. Er verwendet die drei geprüften App-Builds des Tags und veröffentlicht erst nach erfolgreicher Signaturprüfung und vollständigem Upload.
-4. Die erste Installation erfolgt über das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases/latest). Für automatische App-Updates muss die Release-Seite ohne Anmeldung erreichbar sein. Ein privates Repository kann vor der öffentlichen Freigabe über die Build-Artefakte getestet werden.
+4. Die erste Installation erfolgt über das passende ZIP auf der [Release-Seite](https://github.com/sbWoW/PackPilot/releases/latest). Für automatische App-Updates muss die Release-Seite ohne Anmeldung erreichbar sein.
 
 Der Release-Job signiert pro Plattform ein Manifest mit Version, Größe und SHA-256-Prüfsumme. Beim macOS-Update ist zusätzlich das `PackPilot.app.tar.gz` mit einer versionsgebundenen Tauri-Signatur versehen. Windows verwendet das portable ZIP.
 

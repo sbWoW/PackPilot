@@ -19,6 +19,7 @@ env:
 
 jobs:
   test:
+    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public'
     name: Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -38,6 +39,7 @@ jobs:
       - run: cargo test --locked --workspace --no-default-features
 
   build:
+    if: github.repository == 'sbWoW/PackPilot' && github.event.repository.visibility == 'public'
     name: ${{ matrix.target }}
     needs: test
     runs-on: ${{ matrix.runner }}
