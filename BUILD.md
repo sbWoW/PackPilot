@@ -11,7 +11,7 @@ Der Workflow **Build PackPilot** startet bei Branch-Pushes und kann unter **Acti
 | Plattform           | GitHub-Runner    | ZIP                          |
 | ------------------- | ---------------- | ---------------------------- |
 | Windows x64         | `windows-2025`   | `PackPilot-Windows-x64.zip`  |
-| macOS Apple Silicon | `macos-15`       | `PackPilot-macOS-arm64.zip`  |
+| macOS Apple Silicon | `macos-26`       | `PackPilot-macOS-arm64.zip`  |
 | Linux x64           | `ubuntu-24.04`   | `PackPilot-Linux-x64.zip`     |
 
 Die ZIPs und SHA-256-Prüfsummen stehen im jeweiligen Workflow-Lauf unter **Artifacts**. Das macOS-Artefakt enthält zusätzlich das Updatearchiv `PackPilot.app.tar.gz`. Build und Tests brauchen weder Signierschlüssel noch Zugangsdaten zu einer Paketquelle.

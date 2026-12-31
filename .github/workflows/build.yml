@@ -45,7 +45,7 @@ jobs:
             name: PackPilot-Windows-x64.zip
             cargo_args: --target x86_64-pc-windows-msvc --target-dir target/windows-portable
           - target: darwin-aarch64
-            runner: macos-15
+            runner: macos-26
             name: PackPilot-macOS-arm64.zip
           - target: linux-x86_64
             runner: ubuntu-24.04
